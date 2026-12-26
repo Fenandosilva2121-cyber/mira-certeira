@@ -1,5 +1,6 @@
 # JogosDaqui 🎮
 
+
 Portal de jogos estilo loja: **vários jogos num link só**, com **conta
 única** do jogador e **ranking separado por jogo**. Visitante joga sem
 conta; quem faz login envia a pontuação pro ranking daquele jogo.
