@@ -2,145 +2,191 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Mira Certeira — jogo de tiro do Velho Oeste</title>
-<meta name="description" content="Mire e atire nos bandidos antes que atirem em você. Jogue sem conta ou faça login e dispute o ranking global.">
-<meta name="theme-color" content="#2a1408">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JogosDaqui — sua loja de jogos</title>
+<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
+<meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/shared/conta.css">
+<link rel="stylesheet" href="/portal.css">
 </head>
 <body>
 <header class="topo">
-  <div class="marca">🎯 <span>Mira Certeira</span></div>
+  <div class="marca"><span class="marca-icone">🎮</span> Jogos<span class="marca-destaque">Daqui</span></div>
   <nav class="acoes">
     <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
     <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
   </nav>
 </header>
 
-<main class="palco-wrap">
-  <section id="palco" class="palco" aria-label="Área do jogo">
-    <canvas id="tela"></canvas>
-
-    <div id="hud" class="hud oculto">
-      <div class="hud-grupo">
-        <div class="hud-item"><small>Pontos</small><strong id="hud-pontos">0</strong></div>
-        <div class="hud-item"><small>Onda</small><strong id="hud-onda">1</strong></div>
-        <div class="hud-item" id="hud-combo-wrap"><small>Combo</small><strong id="hud-combo">x1</strong></div>
-      </div>
-      <div class="hud-grupo">
-        <div class="hud-item"><small>Vidas</small><strong id="hud-vidas">❤️❤️❤️</strong></div>
-        <div class="hud-item"><small>Balas</small><strong id="hud-balas">●●●●●●</strong></div>
-        <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
-        <button id="btn-pausa" class="btn-icone" type="button" aria-label="Pausar">⏸️</button>
-      </div>
+<main class="conteudo">
+  <section class="hero">
+    <h1>Todos os seus jogos,<br><span>num link só.</span></h1>
+    <p class="hero-sub">Escolha um jogo e jogue na hora, sem baixar nada.
+      Com uma <strong>conta única</strong>, sua pontuação entra no
+      <strong>ranking de cada jogo</strong>.</p>
+    <div class="hero-escolhas">
+      <button id="btn-inicio-criar" class="btn btn-grande" type="button">🎮 Criar conta grátis</button>
+      <button id="btn-inicio-conta" class="btn btn-escolha" type="button">Entrar</button>
     </div>
-    <div id="recarregando" class="recarregando oculto">Recarregando…</div>
-
-    <!-- Só aparece depois de tocar em Jogar, se o celular continuar em pé -->
-    <div id="tela-virar" class="virar" aria-hidden="true">
-      <div class="virar-icone">📱↻</div>
-      <h2>Vire o celular de lado</h2>
-      <p>A partida começa assim que a tela deitar, igual filme de faroeste. 🤠</p>
-      <button id="btn-virar-voltar" class="btn btn-fantasma" type="button">Voltar</button>
-    </div>
-
-    <!-- Tela inicial -->
-    <div id="tela-inicio" class="painel">
-      <h1>🤠 Mira Certeira</h1>
-      <p class="sub">Os bandidos estão escondidos atrás de caixas e barris.<br>
-      Toque neles pra atirar <strong>antes que atirem em você</strong>!</p>
-      <ul class="regras">
-        <li>🎯 Tiro na cabeça vale <strong>+50%</strong> e acertos seguidos sobem o <strong>combo</strong></li>
-        <li>🛡️ Blindado aguenta <strong>2 tiros</strong> · ⭐ Dourado é raro e vale muito</li>
-        <li>🙌 <strong>Não atire no refém</strong> de mãos pra cima: perde 300 pontos</li>
-        <li>🔫 6 balas por vez · ❤️ 3 vidas · ondas cada vez mais rápidas</li>
-      </ul>
-      <div class="escolhas">
-        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
-        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🤠 Criar conta</button>
-        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
-      </div>
-      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
-        <strong>ranking global</strong> e fica salva.</p>
-      <div class="linha-botoes">
-        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
-      </div>
-    </div>
-
-    <!-- Pausa -->
-    <div id="tela-pausa" class="painel oculto">
-      <h2>⏸️ Pausado</h2>
-      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar</button>
-      <button id="btn-reiniciar-pausa" class="btn btn-fantasma" type="button">Recomeçar partida</button>
-      <button id="btn-sair-pausa" class="btn btn-fantasma" type="button">Voltar ao início</button>
-    </div>
-
-    <!-- Fim de jogo -->
-    <div id="tela-fim" class="painel oculto">
-      <h2>💀 Fim de jogo</h2>
-      <p class="pontos-final"><span id="fim-pontos">0</span> pontos</p>
-      <div id="fim-stats" class="stats"></div>
-      <p id="fim-ranking" class="aviso"></p>
-      <button id="btn-de-novo" class="btn btn-grande" type="button">Jogar de novo</button>
-      <div class="linha-botoes">
-        <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
-        <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Início</button>
-      </div>
+    <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+      <strong>ranking</strong> e fica salva.</p>
+    <label class="busca">
+      <span aria-hidden="true">🔎</span>
+      <input id="busca" type="search" placeholder="Buscar jogo…" autocomplete="off">
+    </label>
+    <div class="categorias" role="tablist" aria-label="Categorias">
+      <button class="chip ativa" type="button" data-categoria="todos">Todos</button>
+      <button class="chip" type="button" data-categoria="tiro">🎯 Tiro</button>
+      <button class="chip" type="button" data-categoria="corrida">🏎️ Corrida</button>
+      <button class="chip" type="button" data-categoria="em-breve">✨ Em breve</button>
     </div>
   </section>
-  <p class="rodape">Toque ou clique nos bandidos · <kbd>R</kbd> recarrega · <kbd>P</kbd> pausa</p>
+
+  <section class="grade" id="grade" aria-label="Catálogo de jogos">
+    <article class="card" data-categoria="tiro" data-busca="mira certeira tiro faroeste velho oeste bandido pistoleiro">
+      <div class="capa capa-mira" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuMira" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#3b1d5e"/><stop offset=".55" stop-color="#c94f30"/>
+              <stop offset="1" stop-color="#ffb02e"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuMira)"/>
+          <circle cx="200" cy="128" r="42" fill="#ffe3a3"/>
+          <path d="M0 150 L70 108 L140 150 Z" fill="#7a3a20"/>
+          <path d="M250 150 L330 100 L400 150 Z" fill="#8a4526"/>
+          <rect y="148" width="400" height="77" fill="#5b2c14"/>
+          <g fill="#2a1408">
+            <rect x="38" y="118" width="52" height="34"/><rect x="46" y="106" width="36" height="14"/>
+            <rect x="310" y="112" width="58" height="40"/><rect x="322" y="98" width="34" height="16"/>
+          </g>
+          <g stroke="#1e4d2b" stroke-width="9" stroke-linecap="round" fill="none">
+            <path d="M118 168 V128 M118 142 h-16 v-14 M118 150 h16 v-18"/>
+            <path d="M292 176 V142 M292 154 h-13 v-11"/>
+          </g>
+          <g fill="#8a5a2b"><rect x="168" y="168" width="30" height="30" rx="3"/><rect x="216" y="174" width="24" height="24" rx="3"/></g>
+          <g fill="none" stroke="#fff" stroke-width="4">
+            <circle cx="200" cy="86" r="30"/><circle cx="200" cy="86" r="17" stroke="#e5484d"/>
+          </g>
+          <circle cx="200" cy="86" r="5" fill="#e5484d"/>
+          <path d="M200 44 v18 M200 110 v18 M158 86 h18 M224 86 h18" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <span class="selo">🎯 Tiro</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Mira Certeira</h2>
+        <p>Velho Oeste ao entardecer: bandidos escondidos atrás de caixas e barris.
+          Toque neles pra atirar <strong>antes que atirem em você</strong>.</p>
+        <ul class="card-meta"><li>🤠 5 tipos de alvo</li><li>🏆 Ranking global</li><li>📱 Vira de lado</li></ul>
+        <div class="card-acoes">
+          <a class="btn btn-jogar" href="/jogos/mira-certeira/">▶ Jogar</a>
+          <button class="btn btn-fantasma" type="button" data-ranking-jogo="mira-certeira">🏆 Ranking</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" data-categoria="corrida" data-busca="velocidade maxima corrida carro pista nitro ultrapassagem">
+      <div class="capa capa-corrida" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuCorrida" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1b1040"/><stop offset=".6" stop-color="#8e2a6b"/>
+              <stop offset="1" stop-color="#ff8c42"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuCorrida)"/>
+          <circle cx="200" cy="112" r="38" fill="#ffd9a0"/>
+          <path d="M0 132 L90 96 L170 132 Z" fill="#3a1c56"/>
+          <path d="M235 132 L320 92 L400 132 Z" fill="#46236b"/>
+          <path d="M150 225 L192 132 H208 L250 225 Z" fill="#26262e"/>
+          <path d="M150 225 L192 132 L196 132 L168 225 Z" fill="#e5484d"/>
+          <path d="M250 225 L208 132 L204 132 L232 225 Z" fill="#f5f5f5"/>
+          <path d="M198 150 h4 l1 16 h-6 Z M197 182 h6 l2 24 h-10 Z" fill="#ffe9c9"/>
+          <g>
+            <path d="M158 206 q4-22 24-26 l8-12 q3-5 10-5 q7 0 10 5 l8 12 q20 4 24 26 l-2 8 H160 Z" fill="#d92338"/>
+            <path d="M184 182 l6-11 q2-3 10-3 q8 0 10 3 l6 11 Z" fill="#1c2430"/>
+            <rect x="150" y="196" width="100" height="7" rx="3" fill="#14141c"/>
+            <rect x="164" y="188" width="20" height="7" rx="3" fill="#ff5b4d"/>
+            <rect x="216" y="188" width="20" height="7" rx="3" fill="#ff5b4d"/>
+            <rect x="160" y="206" width="18" height="12" rx="3" fill="#101016"/>
+            <rect x="222" y="206" width="18" height="12" rx="3" fill="#101016"/>
+          </g>
+          <g stroke="#ffd9a0" stroke-width="3" stroke-linecap="round" opacity=".8">
+            <path d="M52 168 h44 M38 188 h58 M304 168 h44 M304 188 h58"/>
+          </g>
+        </svg>
+        <span class="selo">🏎️ Corrida</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Velocidade Máxima</h2>
+        <p>Corrida ao pôr do sol em pista com curvas e subidas: largue em 8º,
+          ultrapasse os rivais, encha o <strong>nitro</strong> e vença em 3 voltas.</p>
+        <ul class="card-meta"><li>🏁 3 voltas · 8 carros</li><li>🔥 Nitro</li><li>🏆 Ranking global</li></ul>
+        <div class="card-acoes">
+          <a class="btn btn-jogar" href="/jogos/velocidade-maxima/">▶ Jogar</a>
+          <button class="btn btn-fantasma" type="button" data-ranking-jogo="velocidade-maxima">🏆 Ranking</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="card card-breve" data-categoria="em-breve" data-busca="novos jogos em breve" aria-disabled="true">
+      <div class="capa capa-breve" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuBreve" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#241547"/><stop offset="1" stop-color="#4b2a85"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuBreve)"/>
+          <g fill="#ffffff" opacity=".75">
+            <circle cx="60" cy="44" r="2.5"/><circle cx="130" cy="26" r="2"/><circle cx="330" cy="38" r="2.5"/>
+            <circle cx="272" cy="66" r="2"/><circle cx="96" cy="86" r="2"/><circle cx="356" cy="96" r="2"/>
+          </g>
+          <g transform="translate(200 112)">
+            <path d="M-72 26 q-14 2 -18-14 q-3-20 12-26 l26-8 h104 l26 8 q15 6 12 26 q-4 16 -18 14 l-24-10 H-48 Z"
+                  fill="none" stroke="#b388ff" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M-46 -2 v22 M-57 9 h22" stroke="#b388ff" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="42" cy="2" r="6" fill="#ffb02e"/><circle cx="62" cy="14" r="6" fill="#4dd0e1"/>
+          </g>
+        </svg>
+        <span class="selo">✨ Em breve</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Novos jogos em breve</h2>
+        <p>Estamos construindo mais jogos pra prateleira. Sua conta e seu
+          ranking já ficam prontos pra quando eles chegarem.</p>
+        <ul class="card-meta"><li>🎮 Mesma conta</li><li>🏆 Ranking por jogo</li></ul>
+        <div class="card-acoes">
+          <span class="btn btn-desativado" aria-hidden="true">Em breve…</span>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <p id="sem-resultado" class="sem-resultado oculto">Nenhum jogo encontrado com essa busca. 🔎</p>
+
+  <section class="como-funciona">
+    <h2>Como funciona</h2>
+    <div class="passos">
+      <div class="passo"><span>1</span><h3>Escolha um jogo</h3>
+        <p>Jogue na hora no celular ou no PC, sem baixar e sem conta.</p></div>
+      <div class="passo"><span>2</span><h3>Crie sua conta única</h3>
+        <p>Uma conta só vale pra todos os jogos do portal, pra sempre.</p></div>
+      <div class="passo"><span>3</span><h3>Dispute o ranking</h3>
+        <p>Cada jogo tem seu ranking global. Quem manda no topo?</p></div>
+    </div>
+  </section>
 </main>
 
-<!-- Login / cadastro -->
-<div id="modal-conta" class="modal oculto" role="dialog" aria-modal="true" aria-label="Conta">
-  <div class="modal-caixa">
-    <button class="fechar" data-fechar="modal-conta" type="button" aria-label="Fechar">✕</button>
-    <div id="conta-deslogado">
-      <h2>🤠 Sua conta</h2>
-      <p class="aviso">Com conta, sua pontuação entra no ranking global e fica salva.</p>
-      <div class="abas">
-        <button id="aba-login" class="aba ativa" type="button">Entrar</button>
-        <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
-      </div>
-      <form id="form-conta">
-        <label id="campo-nome" class="oculto">Seu nome de pistoleiro
-          <input id="in-nome" type="text" autocomplete="name" maxlength="40" placeholder="Ex.: Fernando">
-        </label>
-        <label>E-mail
-          <input id="in-email" type="email" autocomplete="email" required placeholder="voce@email.com">
-        </label>
-        <label>Senha
-          <input id="in-senha" type="password" autocomplete="current-password" required minlength="6" placeholder="Mínimo 6 caracteres">
-        </label>
-        <p id="conta-erro" class="erro oculto"></p>
-        <button id="btn-enviar-conta" class="btn btn-grande" type="submit">Entrar</button>
-      </form>
-    </div>
-    <div id="conta-logado" class="oculto">
-      <h2 id="conta-nome">🤠</h2>
-      <p id="conta-email" class="aviso"></p>
-      <div id="conta-resumo" class="stats"></div>
-      <h3>Últimas partidas</h3>
-      <div id="conta-historico" class="lista"></div>
-      <button id="btn-sair" class="btn btn-fantasma" type="button">Sair da conta</button>
-    </div>
-  </div>
-</div>
+<footer class="rodape">
+  <p>🎮 <strong>JogosDaqui</strong> — vários jogos, um link só, uma conta só.</p>
+</footer>
 
-<!-- Ranking -->
-<div id="modal-ranking" class="modal oculto" role="dialog" aria-modal="true" aria-label="Ranking global">
-  <div class="modal-caixa">
-    <button class="fechar" data-fechar="modal-ranking" type="button" aria-label="Fechar">✕</button>
-    <h2>🏆 Ranking global</h2>
-    <p class="aviso">Melhor pontuação de cada pistoleiro.</p>
-    <div id="ranking-lista" class="lista">Carregando…</div>
-    <p id="ranking-eu" class="aviso"></p>
-  </div>
-</div>
-
-<script src="/game.js"></script>
+<script src="/shared/conta.js"></script>
+<script src="/portal.js"></script>
 </body>
 </html>

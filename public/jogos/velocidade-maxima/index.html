@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Velocidade Máxima — corrida ao pôr do sol | JogosDaqui</title>
+<meta name="description" content="Corrida pseudo-3D ao pôr do sol: largue em 8º, ultrapasse os rivais, encha o nitro e vença em 3 voltas. Ranking global no JogosDaqui.">
+<meta name="theme-color" content="#1b1040">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/conta.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>🏎️ Velocidade Máxima</span></div>
+  <nav class="acoes">
+    <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+    <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
+  </nav>
+</header>
+
+<main class="palco-wrap">
+  <section id="palco" class="palco" aria-label="Área do jogo">
+    <canvas id="tela"></canvas>
+
+    <div id="hud" class="hud oculto">
+      <div class="hud-grupo">
+        <div class="hud-item"><small>Posição</small><strong id="hud-pos">8/8</strong></div>
+        <div class="hud-item"><small>Volta</small><strong id="hud-volta">1/3</strong></div>
+        <div class="hud-item"><small>Tempo</small><strong id="hud-tempo">0:00.0</strong></div>
+      </div>
+      <div class="hud-grupo">
+        <div class="hud-item"><small>Velocidade</small><strong id="hud-vel">0 km/h</strong></div>
+        <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+        <button id="btn-pausa" class="btn-icone" type="button" aria-label="Pausar">⏸️</button>
+      </div>
+    </div>
+    <div id="progresso" class="progresso oculto" aria-hidden="true"></div>
+    <div id="nitro-wrap" class="nitro-wrap oculto">
+      <span>🔥 NITRO</span>
+      <div class="nitro-barra"><div id="nitro-nivel"></div></div>
+    </div>
+    <div id="contagem" class="contagem oculto"></div>
+    <div id="aviso-corrida" class="aviso-corrida oculto"></div>
+
+    <!-- Controles de toque (celular) -->
+    <div id="controles" class="controles oculto">
+      <div class="controles-lado">
+        <button id="ctl-esq" class="ctl" type="button" aria-label="Virar à esquerda">◀</button>
+        <button id="ctl-dir" class="ctl" type="button" aria-label="Virar à direita">▶</button>
+      </div>
+      <div class="controles-lado">
+        <button id="ctl-freio" class="ctl ctl-freio" type="button" aria-label="Frear">🛑</button>
+        <button id="ctl-nitro" class="ctl ctl-nitro" type="button" aria-label="Nitro">🔥</button>
+        <button id="ctl-gas" class="ctl ctl-gas" type="button" aria-label="Acelerar">▲</button>
+      </div>
+    </div>
+
+    <!-- Só aparece depois de tocar em Jogar, se o celular continuar em pé -->
+    <div id="tela-virar" class="virar" aria-hidden="true">
+      <div class="virar-icone">📱↻</div>
+      <h2>Vire o celular de lado</h2>
+      <p>A corrida começa assim que a tela deitar. 🏁</p>
+      <button id="btn-virar-voltar" class="btn btn-fantasma" type="button">Voltar</button>
+    </div>
+
+    <!-- Tela inicial -->
+    <div id="tela-inicio" class="painel">
+      <h1>🏎️ Velocidade Máxima</h1>
+      <p class="sub">Pista ao pôr do sol, com curvas e subidas.<br>
+      Você larga em <strong>8º</strong> — ultrapasse todo mundo em <strong>3 voltas</strong>!</p>
+      <ul class="regras">
+        <li>🔥 Ultrapassar enche o <strong>nitro</strong>: segure pra voar</li>
+        <li>🌪️ Fora da pista levanta poeira e <strong>perde velocidade</strong></li>
+        <li>💥 Bater num rival freia você — passe limpo!</li>
+        <li>🏆 Pontos pela <strong>posição final + tempo + ultrapassagens</strong></li>
+      </ul>
+      <div class="escolhas">
+        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
+        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🎮 Criar conta</button>
+        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
+      </div>
+      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+        <strong>ranking</strong> e fica salva.</p>
+      <div class="linha-botoes">
+        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+      </div>
+    </div>
+
+    <!-- Pausa -->
+    <div id="tela-pausa" class="painel oculto">
+      <h2>⏸️ Pausado</h2>
+      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar</button>
+      <button id="btn-reiniciar-pausa" class="btn btn-fantasma" type="button">Recomeçar corrida</button>
+      <button id="btn-sair-pausa" class="btn btn-fantasma" type="button">Voltar ao início</button>
+      <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+    </div>
+
+    <!-- Chegada -->
+    <div id="tela-fim" class="painel oculto">
+      <h2 id="fim-titulo">🏁 Chegada!</h2>
+      <p class="pontos-final"><span id="fim-pontos">0</span> pontos</p>
+      <div id="fim-stats" class="stats"></div>
+      <p id="fim-detalhe" class="aviso"></p>
+      <p id="fim-ranking" class="aviso"></p>
+      <button id="btn-de-novo" class="btn btn-grande" type="button">Correr de novo</button>
+      <div class="linha-botoes">
+        <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+        <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Início</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo</a>
+      </div>
+    </div>
+  </section>
+  <p class="rodape">Setas ou <kbd>A</kbd><kbd>D</kbd> viram · <kbd>↑</kbd> acelera · <kbd>↓</kbd> freia ·
+    <kbd>Shift</kbd> nitro · <kbd>P</kbd> pausa</p>
+</main>
+
+<script src="/shared/conta.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

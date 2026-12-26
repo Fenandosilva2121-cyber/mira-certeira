@@ -1,14 +1,16 @@
-// API do Mira Certeira — Cloudflare Pages Functions + Neon.
+// API do portal JogosDaqui — Cloudflare Pages Functions + Neon.
+// Conta única do jogador; ranking separado por jogo (scores.game).
 // Rotas:
 //   POST /api/auth/register  { name, email, password }
 //   POST /api/auth/login     { email, password }
 //   POST /api/auth/logout
-//   GET  /api/me             conta + melhor pontuação + posição + histórico
-//   POST /api/scores         envia pontuação (precisa estar logado)
-//   GET  /api/ranking        top 50 (melhor de cada jogador) + minha posição
+//   GET  /api/me             conta + melhor/posição por jogo + histórico
+//   POST /api/scores         envia pontuação { game, ... } (precisa logado;
+//                            sem game, vale mira-certeira — compatível)
+//   GET  /api/ranking?game=  top 50 do jogo + minha posição (default mira-certeira)
 import { neon } from "@neondatabase/serverless";
 import {
-  json, erro, validarCadastro, validarLogin, validarPontuacao,
+  json, erro, validarCadastro, validarLogin, validarPontuacao, validarJogo, JOGOS,
   hashSenha, conferirSenha, assinarJwt, cookieSessao, cookieSair, usuarioDaSessao,
 } from "../_lib.js";
 
@@ -30,11 +32,13 @@ async function responderSessao(env, user, status = 200) {
   return json({ user: publico(user) }, status, { "set-cookie": cookieSessao(token) });
 }
 
-// Melhor pontuação de cada jogador, já com posição no ranking global.
+// Melhor pontuação de cada jogador NUM jogo, já com posição no ranking dele.
+// wave guarda a onda (Mira Certeira) ou a posição final (Velocidade Máxima).
 const SQL_RANKING = `
   WITH best AS (
     SELECT DISTINCT ON (user_id) user_id, score, wave, created_at
     FROM scores
+    WHERE game = $1
     ORDER BY user_id, score DESC, created_at ASC
   ),
   ranked AS (
@@ -43,9 +47,9 @@ const SQL_RANKING = `
     FROM best b JOIN users u ON u.id = b.user_id
   )`;
 
-async function minhaPosicao(sql, userId) {
+async function minhaPosicao(sql, userId, game) {
   const rows = await sql.query(
-    `${SQL_RANKING} SELECT pos, score, wave FROM ranked WHERE user_id = $1`, [userId]);
+    `${SQL_RANKING} SELECT pos, score, wave FROM ranked WHERE user_id = $2`, [game, userId]);
   if (!rows.length) return null;
   return { pos: Number(rows[0].pos), score: rows[0].score, wave: rows[0].wave };
 }
@@ -61,7 +65,7 @@ export async function onRequest(context) {
   if (!sql) return erro("Servidor sem DATABASE_URL configurado.", 500);
 
   try {
-    // ---------- Conta ----------
+    // ---------- Conta única do portal ----------
     if (rota === "auth/register" && metodo === "POST") {
       const v = validarCadastro(await lerJson(request));
       if (v.erro) return erro(v.erro);
@@ -101,19 +105,29 @@ export async function onRequest(context) {
       const rows = await sql`SELECT id, name, email FROM users WHERE id = ${sessao.id}`;
       if (!rows.length) return json({ user: null }, 200, { "set-cookie": cookieSair() });
       const historico = await sql`
-        SELECT score, wave, shots, hits, headshots, kills, duration_sec, created_at
+        SELECT game, score, wave, shots, hits, headshots, kills, duration_sec, created_at
         FROM scores WHERE user_id = ${sessao.id}
         ORDER BY created_at DESC LIMIT 10`;
-      const ranking = await minhaPosicao(sql, sessao.id);
+      // Melhor pontuação e posição em cada jogo do portal.
+      const porJogo = {};
+      for (const game of JOGOS) {
+        const ranking = await minhaPosicao(sql, sessao.id, game);
+        porJogo[game] = ranking
+          ? { best: { score: ranking.score, wave: ranking.wave }, pos: ranking.pos }
+          : { best: null, pos: null };
+      }
+      // Campos legados (Mira Certeira) pra não quebrar clientes antigos.
+      const legado = porJogo["mira-certeira"];
       return json({
         user: publico(rows[0]),
-        best: ranking ? { score: ranking.score, wave: ranking.wave } : null,
-        pos: ranking?.pos ?? null,
+        porJogo,
+        best: legado.best,
+        pos: legado.pos,
         historico,
       });
     }
 
-    // ---------- Pontuação ----------
+    // ---------- Pontuação (por jogo) ----------
     if (rota === "scores" && metodo === "POST") {
       const sessao = await usuarioDaSessao(request, env);
       if (!sessao) return erro("Faça login para enviar sua pontuação ao ranking.", 401);
@@ -121,28 +135,36 @@ export async function onRequest(context) {
       if (v.erro) return erro(v.erro, 422);
       const s = v.valor;
       const ultimas = await sql`
-        SELECT created_at FROM scores WHERE user_id = ${sessao.id}
+        SELECT created_at FROM scores
+        WHERE user_id = ${sessao.id} AND game = ${s.game}
         ORDER BY created_at DESC LIMIT 1`;
       if (ultimas.length && Date.now() - new Date(ultimas[0].created_at).getTime() < 5000)
         return erro("Aguarde alguns segundos para enviar outra pontuação.", 429);
       const rows = await sql`
-        INSERT INTO scores (user_id, score, wave, shots, hits, headshots, kills, duration_sec)
-        VALUES (${sessao.id}, ${s.score}, ${s.wave}, ${s.shots}, ${s.hits},
+        INSERT INTO scores (user_id, game, score, wave, shots, hits, headshots, kills, duration_sec)
+        VALUES (${sessao.id}, ${s.game}, ${s.score}, ${s.wave}, ${s.shots}, ${s.hits},
                 ${s.headshots}, ${s.kills}, ${s.durationSec})
-        RETURNING id, score, wave, created_at`;
-      const ranking = await minhaPosicao(sql, sessao.id);
-      return json({ ok: true, score: rows[0], pos: ranking?.pos ?? null, best: ranking?.score ?? s.score }, 201);
+        RETURNING id, game, score, wave, created_at`;
+      const ranking = await minhaPosicao(sql, sessao.id, s.game);
+      return json({
+        ok: true, game: s.game, score: rows[0],
+        pos: ranking?.pos ?? null, best: ranking?.score ?? s.score,
+      }, 201);
     }
 
-    // ---------- Ranking ----------
+    // ---------- Ranking (por jogo) ----------
     if (rota === "ranking" && metodo === "GET") {
+      const jogo = validarJogo(url.searchParams.get("game"));
+      if (jogo.erro) return erro(jogo.erro, 400);
+      const game = jogo.game;
       const top = await sql.query(
         `${SQL_RANKING}
          SELECT pos, user_id, name, score, wave FROM ranked
-         ORDER BY score DESC, created_at ASC LIMIT 50`);
+         ORDER BY score DESC, created_at ASC LIMIT 50`, [game]);
       const sessao = await usuarioDaSessao(request, env);
-      const me = sessao ? await minhaPosicao(sql, sessao.id) : null;
+      const me = sessao ? await minhaPosicao(sql, sessao.id, game) : null;
       return json({
+        game,
         top: top.map((r) => ({
           pos: Number(r.pos), name: r.name, score: r.score, wave: r.wave,
           eu: sessao ? r.user_id === sessao.id : false,
@@ -154,7 +176,7 @@ export async function onRequest(context) {
 
     return erro("Rota não encontrada.", 404);
   } catch (e) {
-    console.error("API Mira Certeira:", e?.message || e);
+    console.error("API JogosDaqui:", e?.message || e);
     return erro("Erro no servidor. Tente de novo.", 500);
   }
 }

@@ -1,8 +1,17 @@
-// Service worker do Mira Certeira: guarda o jogo pra abrir rápido/instalar.
-// A API (/api/) nunca é cacheada — conta e ranking sempre vêm do servidor.
-const CACHE = "mira-certeira-v2";
-const ARQUIVOS = ["/", "/index.html", "/styles.css", "/game.js",
-  "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+// Service worker do portal JogosDaqui: guarda o catálogo e os jogos pra
+// abrir rápido/instalar. A API (/api/) nunca é cacheada — conta e ranking
+// sempre vêm do servidor.
+const CACHE = "jogosdaqui-v1";
+const ARQUIVOS = [
+  "/", "/index.html", "/portal.css", "/portal.js",
+  "/shared/conta.css", "/shared/conta.js",
+  "/jogos/mira-certeira/", "/jogos/mira-certeira/index.html",
+  "/jogos/mira-certeira/styles.css", "/jogos/mira-certeira/game.js",
+  "/jogos/mira-certeira/icons/icon-192.png", "/jogos/mira-certeira/icons/icon-512.png",
+  "/jogos/velocidade-maxima/", "/jogos/velocidade-maxima/index.html",
+  "/jogos/velocidade-maxima/styles.css", "/jogos/velocidade-maxima/game.js",
+  "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

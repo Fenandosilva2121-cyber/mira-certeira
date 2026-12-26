@@ -1,4 +1,4 @@
-// Helpers compartilhados das Pages Functions do Mira Certeira.
+// Helpers compartilhados das Pages Functions do portal JogosDaqui.
 // Sem dependências: só WebCrypto (Workers e Node 20+). Testável em tests/.
 
 const enc = new TextEncoder();
@@ -50,10 +50,57 @@ export function validarLogin({ email, password } = {}) {
   return { email: mail, password };
 }
 
+// ---------- Jogos do portal JogosDaqui ----------
+// Conta única, ranking por jogo. A whitelist é a fonte da verdade dos slugs.
+export const JOGOS = ["mira-certeira", "velocidade-maxima"];
+export const JOGO_PADRAO = "mira-certeira"; // compatível com o que já está no ar
+
+export function validarJogo(game) {
+  if (game === undefined || game === null || game === "") return { game: JOGO_PADRAO };
+  if (JOGOS.includes(game)) return { game };
+  return { erro: "Jogo desconhecido." };
+}
+
+// Fórmula de pontos da corrida (Velocidade Máxima), recalculada no servidor:
+//   base pela posição final (P1=5000 ... P8=1000)
+// + bônus de tempo: 10 pontos por segundo abaixo de 180s, teto de 1500
+// + bônus de ultrapassagens: 25 por ultrapassagem, teto de 500
+// Teto da fórmula: 5000 + 1500 + 500 = 7000 (com o tempo mínimo
+// válido de 45s, o máximo alcançável é 6850).
+const BASE_POSICAO = [0, 5000, 4200, 3600, 3000, 2500, 2000, 1500, 1000];
+export function pontosCorrida({ position, durationSec, overtakes } = {}) {
+  const base = BASE_POSICAO[position] || 0;
+  const bonusTempo = Math.min(1500, Math.max(0, (180 - durationSec) * 10));
+  const bonusUltrapassagens = Math.min(500, Math.max(0, overtakes) * 25);
+  return base + bonusTempo + bonusUltrapassagens;
+}
+
+function validarPontuacaoCorrida(p) {
+  const { score, position, laps, overtakes, durationSec } = p;
+  for (const [campo, valor] of Object.entries({ score, position, laps, overtakes, durationSec }))
+    if (!Number.isInteger(valor) || valor < 0) return { erro: `Campo inválido: ${campo}.` };
+  if (laps !== 3) return { erro: "A corrida do ranking tem 3 voltas." };
+  if (position < 1 || position > 8) return { erro: "Posição final inválida." };
+  if (durationSec < 45 || durationSec > 900) return { erro: "Tempo de corrida inválido." };
+  if (overtakes > 40) return { erro: "Ultrapassagens demais para uma corrida." };
+  // Largando em 8º, terminar em P precisa de pelo menos (8 - P) ultrapassagens líquidas.
+  if (overtakes < 8 - position) return { erro: "Posição incompatível com as ultrapassagens." };
+  const esperado = pontosCorrida({ position, durationSec, overtakes });
+  if (score !== esperado) return { erro: "Pontuação incompatível com posição, tempo e ultrapassagens." };
+  // Mapeamento pras colunas existentes: wave = posição final, kills = ultrapassagens.
+  return { valor: {
+    game: "velocidade-maxima", score, wave: position, shots: 0, hits: 0,
+    headshots: 0, kills: overtakes, durationSec,
+  } };
+}
+
 // Anti-abuso razoável: os números da partida precisam ser coerentes entre si.
-// Regras do jogo (public/game.js): onda = 1 + floor(abates/8); maior prêmio
+// Regras do Mira Certeira: onda = 1 + floor(abates/8); maior prêmio
 // por abate é o dourado (500) com headshot (+50%) e combo até x5 = 3.750.
 export function validarPontuacao(p = {}) {
+  const jogo = validarJogo(p.game);
+  if (jogo.erro) return jogo;
+  if (jogo.game === "velocidade-maxima") return validarPontuacaoCorrida(p);
   const campos = ["score", "wave", "shots", "hits", "headshots", "kills", "durationSec"];
   const v = {};
   for (const c of campos) {
@@ -72,7 +119,7 @@ export function validarPontuacao(p = {}) {
   if (kills > durationSec * 3 + 12) return { erro: "Abates demais para a duração da partida." };
   if (wave > 1 + Math.floor(kills / 8) + 1) return { erro: "Onda incompatível com os abates." };
   if (score > durationSec * 4000) return { erro: "Pontuação rápida demais para a duração." };
-  return { valor: v };
+  return { valor: { game: "mira-certeira", ...v } };
 }
 
 // ---------- Senha: PBKDF2-SHA256 com salt aleatório ----------

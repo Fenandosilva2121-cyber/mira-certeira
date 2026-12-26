@@ -1,0 +1,97 @@
+/* Conta única e ranking por jogo do portal JogosDaqui (compartilhado).
+   Cada página pode tingir via variáveis --conta-* no :root. */
+.modal {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 4, 18, .74); padding: 14px;
+}
+.modal.oculto { display: none !important; }
+.modal-caixa {
+  position: relative; width: 100%; max-width: 470px; max-height: 92dvh; overflow-y: auto;
+  background: var(--conta-fundo, #1d1433); color: var(--conta-texto, #f3efff);
+  border: 2px solid var(--conta-borda, #4b367c); border-radius: 18px; padding: 22px 20px;
+  display: flex; flex-direction: column; gap: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.modal-caixa h2 { font-size: 1.5rem; }
+.modal-caixa h3 { font-size: 1rem; color: var(--conta-suave, #b9a8e0); margin-top: 4px; }
+.modal .fechar {
+  position: absolute; top: 10px; right: 12px; background: none; border: none;
+  color: var(--conta-suave, #b9a8e0); font-size: 1.2rem; cursor: pointer; padding: 6px;
+}
+.modal .aviso { color: var(--conta-suave, #b9a8e0); font-size: .92rem; line-height: 1.45; }
+.modal .erro { color: #ff9d9d; font-weight: 600; font-size: .92rem; }
+.modal .btn {
+  font: inherit; font-weight: 700; cursor: pointer; border-radius: 999px;
+  border: 2px solid var(--conta-borda, #4b367c);
+  background: var(--conta-botao, #2c1e52); color: var(--conta-texto, #f3efff);
+  padding: 9px 16px; white-space: nowrap;
+}
+.modal .btn:active { transform: scale(.96); }
+.modal .btn-grande {
+  background: linear-gradient(180deg, var(--conta-destaque-claro, #b388ff), var(--conta-destaque, #7c4dff));
+  color: #fff; border-color: var(--conta-destaque-claro, #b388ff);
+  font-size: 1.1rem; padding: 13px 34px; width: 100%;
+}
+.modal .abas, .modal .rank-abas { display: flex; gap: 8px; }
+.modal .aba {
+  flex: 1; font: inherit; font-weight: 700; cursor: pointer; padding: 10px 6px;
+  border-radius: 12px; border: 2px solid var(--conta-borda, #4b367c);
+  background: transparent; color: var(--conta-suave, #b9a8e0);
+}
+.modal .aba.ativa {
+  background: var(--conta-botao, #2c1e52); color: var(--conta-texto, #f3efff);
+  border-color: var(--conta-destaque, #7c4dff);
+}
+#form-conta { display: flex; flex-direction: column; gap: 12px; }
+#form-conta label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: .92rem; }
+#form-conta input {
+  font: inherit; padding: 12px 14px; border-radius: 12px; width: 100%;
+  color: var(--conta-texto, #f3efff);
+  border: 2px solid var(--conta-borda, #4b367c); background: var(--conta-campo, #120b26);
+}
+#form-conta input:focus { outline: 2px solid var(--conta-destaque, #7c4dff); }
+.modal .oculto { display: none !important; }
+
+.modal .lista { display: flex; flex-direction: column; gap: 6px; }
+.modal .linha-rank, .modal .linha-hist {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  background: var(--conta-linha, rgba(76, 54, 140, .28));
+  border: 1px solid var(--conta-borda, #4b367c); border-radius: 12px;
+}
+.modal .linha-rank.eu {
+  border-color: var(--conta-destaque, #7c4dff);
+  background: var(--conta-linha-eu, rgba(124, 77, 255, .3));
+}
+.modal .linha-rank .pos { font-weight: 800; min-width: 44px; }
+.modal .linha-rank .nome {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-weight: 600;
+}
+.modal .linha-rank .pts { font-weight: 800; color: var(--conta-destaque-claro, #b388ff); }
+.modal .linha-rank .extra, .modal .linha-hist .quando {
+  color: var(--conta-suave, #b9a8e0); font-size: .82rem; white-space: nowrap;
+}
+.modal .linha-hist { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#ranking-eu { font-weight: 700; color: var(--conta-destaque-claro, #b388ff); }
+
+.conta-jogos { display: grid; gap: 8px; }
+.conta-jogo {
+  border: 1px solid var(--conta-borda, #4b367c); border-radius: 14px; padding: 11px 13px;
+  background: var(--conta-linha, rgba(76, 54, 140, .28));
+}
+.conta-jogo h4 { font-size: 1rem; margin-bottom: 6px; }
+.conta-jogo .numeros { display: flex; gap: 14px; flex-wrap: wrap; }
+.conta-jogo .numeros div small {
+  display: block; color: var(--conta-suave, #b9a8e0);
+  font-size: .66rem; text-transform: uppercase; letter-spacing: .07em;
+}
+.conta-jogo .numeros div strong { font-size: 1.12rem; }
+
+/* Celular em pé: conta e ranking em tela cheia confortável. */
+@media (orientation: portrait) and (max-width: 820px) {
+  .modal { padding: 0; }
+  .modal-caixa {
+    max-width: none; height: 100dvh; max-height: none;
+    border: none; border-radius: 0; padding: 30px 22px;
+  }
+}
