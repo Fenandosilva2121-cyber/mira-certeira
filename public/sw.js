@@ -1,6 +1,6 @@
 // Service worker do Mira Certeira: guarda o jogo pra abrir rápido/instalar.
 // A API (/api/) nunca é cacheada — conta e ranking sempre vêm do servidor.
-const CACHE = "mira-certeira-v1";
+const CACHE = "mira-certeira-v2";
 const ARQUIVOS = ["/", "/index.html", "/styles.css", "/game.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 

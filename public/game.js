@@ -25,10 +25,12 @@ async function api(caminho, opcoes = {}) {
 
 function atualizarTopo() {
   $("btn-conta").textContent = usuario ? `🤠 ${usuario.name}` : "Entrar";
-  $("btn-inicio-conta").textContent = usuario ? "Minha conta" : "Entrar / criar conta";
+  $("btn-jogar").textContent = usuario ? "▶ Jogar" : "▶ Jogar sem conta";
+  $("btn-inicio-criar").classList.toggle("oculto", !!usuario);
+  $("btn-inicio-conta").textContent = usuario ? "Minha conta" : "Entrar";
   $("aviso-conta").innerHTML = usuario
     ? `Logado como <strong>${escapar(usuario.name)}</strong> — sua pontuação vai pro ranking global. 🏆`
-    : `Você pode jogar sem conta. Pra sua pontuação entrar no <strong>ranking global</strong>, faça login.`;
+    : `Sem conta você joga na hora. Com conta, sua pontuação entra no <strong>ranking global</strong> e fica salva.`;
 }
 
 async function carregarSessao() {
@@ -96,15 +98,16 @@ function definirModoConta(modo) {
   $("campo-nome").classList.toggle("oculto", modo !== "cadastro");
   $("in-nome").required = modo === "cadastro";
   $("in-senha").autocomplete = modo === "cadastro" ? "new-password" : "current-password";
-  $("btn-enviar-conta").textContent = modo === "cadastro" ? "Criar conta e jogar" : "Entrar";
+  $("btn-enviar-conta").textContent = modo === "cadastro" ? "Criar conta" : "Entrar";
   $("conta-erro").classList.add("oculto");
 }
 $("aba-login").addEventListener("click", () => definirModoConta("login"));
 $("aba-cadastro").addEventListener("click", () => definirModoConta("cadastro"));
 
-async function abrirConta() {
+async function abrirConta(modoInicial) {
   abrirModal("modal-conta");
   if (!usuario) {
+    if (modoInicial === "login" || modoInicial === "cadastro") definirModoConta(modoInicial);
     $("conta-deslogado").classList.remove("oculto");
     $("conta-logado").classList.add("oculto");
     return;
@@ -190,8 +193,9 @@ async function abrirRanking() {
   }
 }
 
-$("btn-conta").addEventListener("click", abrirConta);
-$("btn-inicio-conta").addEventListener("click", abrirConta);
+$("btn-conta").addEventListener("click", () => abrirConta());
+$("btn-inicio-criar").addEventListener("click", () => abrirConta("cadastro"));
+$("btn-inicio-conta").addEventListener("click", () => abrirConta(usuario ? undefined : "login"));
 $("btn-ranking").addEventListener("click", abrirRanking);
 $("btn-inicio-ranking").addEventListener("click", abrirRanking);
 $("btn-fim-ranking").addEventListener("click", abrirRanking);
@@ -254,34 +258,107 @@ function mostrarTela(nome) {
   $("hud").classList.toggle("oculto", !(jogo.estado === "jogando" || jogo.estado === "pausado"));
 }
 
+// Fluxo de entrada: conta e ranking em pé, sem pedir pra virar.
+// O aviso de virar só aparece depois de tocar em Jogar, se o celular
+// continuar em pé; a partida só começa/continua deitado. No PC, direto.
+const ehAparelhoDeToque = () =>
+  window.matchMedia("(pointer: coarse) and (hover: none)").matches;
+const celularEmPe = () => ehAparelhoDeToque() && window.innerHeight > window.innerWidth;
+let aguardandoVirar = false;   // tocou em Jogar/Continuar e o celular está em pé
+let retomarAoDeitar = false;   // true: retoma a partida pausada; false: começa a nova
+
+function atualizarAvisoVirar() {
+  document.body.classList.toggle("aguardando-virar", aguardandoVirar);
+  $("tela-virar").setAttribute("aria-hidden", String(!aguardandoVirar));
+}
+
 async function travarPaisagem() {
   // No celular/PWA: tela cheia + trava deitado, onde o navegador permitir.
-  if (!window.matchMedia("(pointer: coarse)").matches) return;
+  if (!ehAparelhoDeToque()) return;
   try {
     if (!document.fullscreenElement) await canvas.parentElement.requestFullscreen();
     await screen.orientation?.lock?.("landscape");
-  } catch { /* navegador não permite: segue sem travar */ }
+  } catch { /* navegador não permite: o aviso de virar cuida do resto */ }
+  // Dá um respiro pra rotação/resize acontecer antes de conferir a orientação.
+  await new Promise((r) => setTimeout(r, 90));
 }
 
-function comecar() {
-  novaPartida();
+function iniciarPartida() {
+  aguardandoVirar = false; retomarAoDeitar = false;
+  atualizarAvisoVirar();
   jogo.estado = "jogando";
   mostrarTela(null);
   som("onda");
-  travarPaisagem();
+}
+
+let entrandoNaPartida = false; // evita toque duplo em Jogar/Continuar
+async function comecar() {
+  if (entrandoNaPartida) return;
+  entrandoNaPartida = true;
+  try {
+    novaPartida();
+    await travarPaisagem();
+    if (celularEmPe()) {
+      jogo.estado = "aguardando";
+      aguardandoVirar = true; retomarAoDeitar = false;
+      atualizarAvisoVirar();
+      mostrarTela(null);
+      return;
+    }
+    iniciarPartida();
+  } finally { entrandoNaPartida = false; }
 }
 function pausar() {
   if (jogo.estado !== "jogando") return;
   jogo.estado = "pausado"; mostrarTela("tela-pausa");
 }
-function continuar() {
-  if (jogo.estado !== "pausado") return;
-  jogo.estado = "jogando"; mostrarTela(null);
+async function continuar() {
+  if (jogo.estado !== "pausado" || entrandoNaPartida) return;
+  entrandoNaPartida = true;
+  try {
+    await travarPaisagem();
+    if (celularEmPe()) {
+      aguardandoVirar = true; retomarAoDeitar = true;
+      atualizarAvisoVirar();
+      mostrarTela(null);
+      return;
+    }
+    iniciarPartida();
+  } finally { entrandoNaPartida = false; }
 }
 function voltarInicio() {
+  aguardandoVirar = false; retomarAoDeitar = false;
+  atualizarAvisoVirar();
   jogo.estado = "inicio"; jogo.inimigos = [];
   mostrarTela("tela-inicio");
+  try { screen.orientation?.unlock?.(); } catch { /* sem trava, sem problema */ }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
+
+// Voltou pra retrato no meio da partida: pausa e pede pra deitar de novo.
+// Deitou com o aviso aberto: a partida começa/continua sozinha.
+function conferirOrientacao() {
+  if (celularEmPe()) {
+    if (jogo.estado === "jogando") {
+      jogo.estado = "pausado";
+      aguardandoVirar = true; retomarAoDeitar = true;
+      atualizarAvisoVirar();
+      mostrarTela(null);
+    }
+  } else if (aguardandoVirar) {
+    iniciarPartida();
+  }
+}
+window.addEventListener("resize", conferirOrientacao);
+window.addEventListener("orientationchange", () => setTimeout(conferirOrientacao, 60));
+
+$("btn-virar-voltar").addEventListener("click", () => {
+  const estavaRetomando = retomarAoDeitar;
+  aguardandoVirar = false; retomarAoDeitar = false;
+  atualizarAvisoVirar();
+  if (estavaRetomando && jogo.estado === "pausado") mostrarTela("tela-pausa");
+  else voltarInicio();
+});
 
 $("btn-jogar").addEventListener("click", comecar);
 $("btn-de-novo").addEventListener("click", comecar);
@@ -788,6 +865,8 @@ async function enviarPontuacao(partida) {
 }
 
 function fimDeJogo() {
+  aguardandoVirar = false; retomarAoDeitar = false;
+  atualizarAvisoVirar();
   jogo.estado = "fim";
   som("fim");
   const partida = {
@@ -812,7 +891,7 @@ function fimDeJogo() {
     $("fim-ranking").innerHTML =
       `Você jogou como visitante. <button id="fim-login" class="btn btn-fantasma" type="button">` +
       `Entrar / criar conta</button> pra essa pontuação entrar no ranking.`;
-    $("fim-login").addEventListener("click", abrirConta);
+    $("fim-login").addEventListener("click", () => abrirConta("cadastro"));
   }
 }
 

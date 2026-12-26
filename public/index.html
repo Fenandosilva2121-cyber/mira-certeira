@@ -39,12 +39,12 @@
     </div>
     <div id="recarregando" class="recarregando oculto">Recarregando…</div>
 
-    <!-- Celular em pé: o jogo é deitado, mas conta/ranking seguem usáveis -->
+    <!-- Só aparece depois de tocar em Jogar, se o celular continuar em pé -->
     <div id="tela-virar" class="virar" aria-hidden="true">
       <div class="virar-icone">📱↻</div>
       <h2>Vire o celular de lado</h2>
-      <p>O Mira Certeira foi feito pra jogar com a tela deitada, igual filme de faroeste. 🤠</p>
-      <p class="aviso">Enquanto isso, o <strong>Ranking</strong> e sua <strong>conta</strong> funcionam aqui em cima, em pé mesmo.</p>
+      <p>A partida começa assim que a tela deitar, igual filme de faroeste. 🤠</p>
+      <button id="btn-virar-voltar" class="btn btn-fantasma" type="button">Voltar</button>
     </div>
 
     <!-- Tela inicial -->
@@ -58,12 +58,15 @@
         <li>🙌 <strong>Não atire no refém</strong> de mãos pra cima: perde 300 pontos</li>
         <li>🔫 6 balas por vez · ❤️ 3 vidas · ondas cada vez mais rápidas</li>
       </ul>
-      <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar</button>
-      <p id="aviso-conta" class="aviso">Você pode jogar sem conta. Pra sua pontuação entrar no
-        <strong>ranking global</strong>, faça login.</p>
+      <div class="escolhas">
+        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
+        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🤠 Criar conta</button>
+        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
+      </div>
+      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+        <strong>ranking global</strong> e fica salva.</p>
       <div class="linha-botoes">
         <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
-        <button id="btn-inicio-conta" class="btn btn-fantasma" type="button">Entrar / criar conta</button>
       </div>
     </div>
 
