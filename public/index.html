@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mira Certeira — jogo de tiro do Velho Oeste</title>
+<meta name="description" content="Mire e atire nos bandidos antes que atirem em você. Jogue sem conta ou faça login e dispute o ranking global.">
+<meta name="theme-color" content="#2a1408">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">🎯 <span>Mira Certeira</span></div>
+  <nav class="acoes">
+    <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+    <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
+  </nav>
+</header>
+
+<main class="palco-wrap">
+  <section id="palco" class="palco" aria-label="Área do jogo">
+    <canvas id="tela"></canvas>
+
+    <div id="hud" class="hud oculto">
+      <div class="hud-grupo">
+        <div class="hud-item"><small>Pontos</small><strong id="hud-pontos">0</strong></div>
+        <div class="hud-item"><small>Onda</small><strong id="hud-onda">1</strong></div>
+        <div class="hud-item" id="hud-combo-wrap"><small>Combo</small><strong id="hud-combo">x1</strong></div>
+      </div>
+      <div class="hud-grupo">
+        <div class="hud-item"><small>Vidas</small><strong id="hud-vidas">❤️❤️❤️</strong></div>
+        <div class="hud-item"><small>Balas</small><strong id="hud-balas">●●●●●●</strong></div>
+        <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+        <button id="btn-pausa" class="btn-icone" type="button" aria-label="Pausar">⏸️</button>
+      </div>
+    </div>
+    <div id="recarregando" class="recarregando oculto">Recarregando…</div>
+
+    <!-- Celular em pé: o jogo é deitado, mas conta/ranking seguem usáveis -->
+    <div id="tela-virar" class="virar" aria-hidden="true">
+      <div class="virar-icone">📱↻</div>
+      <h2>Vire o celular de lado</h2>
+      <p>O Mira Certeira foi feito pra jogar com a tela deitada, igual filme de faroeste. 🤠</p>
+      <p class="aviso">Enquanto isso, o <strong>Ranking</strong> e sua <strong>conta</strong> funcionam aqui em cima, em pé mesmo.</p>
+    </div>
+
+    <!-- Tela inicial -->
+    <div id="tela-inicio" class="painel">
+      <h1>🤠 Mira Certeira</h1>
+      <p class="sub">Os bandidos estão escondidos atrás de caixas e barris.<br>
+      Toque neles pra atirar <strong>antes que atirem em você</strong>!</p>
+      <ul class="regras">
+        <li>🎯 Tiro na cabeça vale <strong>+50%</strong> e acertos seguidos sobem o <strong>combo</strong></li>
+        <li>🛡️ Blindado aguenta <strong>2 tiros</strong> · ⭐ Dourado é raro e vale muito</li>
+        <li>🙌 <strong>Não atire no refém</strong> de mãos pra cima: perde 300 pontos</li>
+        <li>🔫 6 balas por vez · ❤️ 3 vidas · ondas cada vez mais rápidas</li>
+      </ul>
+      <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar</button>
+      <p id="aviso-conta" class="aviso">Você pode jogar sem conta. Pra sua pontuação entrar no
+        <strong>ranking global</strong>, faça login.</p>
+      <div class="linha-botoes">
+        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
+        <button id="btn-inicio-conta" class="btn btn-fantasma" type="button">Entrar / criar conta</button>
+      </div>
+    </div>
+
+    <!-- Pausa -->
+    <div id="tela-pausa" class="painel oculto">
+      <h2>⏸️ Pausado</h2>
+      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar</button>
+      <button id="btn-reiniciar-pausa" class="btn btn-fantasma" type="button">Recomeçar partida</button>
+      <button id="btn-sair-pausa" class="btn btn-fantasma" type="button">Voltar ao início</button>
+    </div>
+
+    <!-- Fim de jogo -->
+    <div id="tela-fim" class="painel oculto">
+      <h2>💀 Fim de jogo</h2>
+      <p class="pontos-final"><span id="fim-pontos">0</span> pontos</p>
+      <div id="fim-stats" class="stats"></div>
+      <p id="fim-ranking" class="aviso"></p>
+      <button id="btn-de-novo" class="btn btn-grande" type="button">Jogar de novo</button>
+      <div class="linha-botoes">
+        <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+        <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Início</button>
+      </div>
+    </div>
+  </section>
+  <p class="rodape">Toque ou clique nos bandidos · <kbd>R</kbd> recarrega · <kbd>P</kbd> pausa</p>
+</main>
+
+<!-- Login / cadastro -->
+<div id="modal-conta" class="modal oculto" role="dialog" aria-modal="true" aria-label="Conta">
+  <div class="modal-caixa">
+    <button class="fechar" data-fechar="modal-conta" type="button" aria-label="Fechar">✕</button>
+    <div id="conta-deslogado">
+      <h2>🤠 Sua conta</h2>
+      <p class="aviso">Com conta, sua pontuação entra no ranking global e fica salva.</p>
+      <div class="abas">
+        <button id="aba-login" class="aba ativa" type="button">Entrar</button>
+        <button id="aba-cadastro" class="aba" type="button">Criar conta</button>
+      </div>
+      <form id="form-conta">
+        <label id="campo-nome" class="oculto">Seu nome de pistoleiro
+          <input id="in-nome" type="text" autocomplete="name" maxlength="40" placeholder="Ex.: Fernando">
+        </label>
+        <label>E-mail
+          <input id="in-email" type="email" autocomplete="email" required placeholder="voce@email.com">
+        </label>
+        <label>Senha
+          <input id="in-senha" type="password" autocomplete="current-password" required minlength="6" placeholder="Mínimo 6 caracteres">
+        </label>
+        <p id="conta-erro" class="erro oculto"></p>
+        <button id="btn-enviar-conta" class="btn btn-grande" type="submit">Entrar</button>
+      </form>
+    </div>
+    <div id="conta-logado" class="oculto">
+      <h2 id="conta-nome">🤠</h2>
+      <p id="conta-email" class="aviso"></p>
+      <div id="conta-resumo" class="stats"></div>
+      <h3>Últimas partidas</h3>
+      <div id="conta-historico" class="lista"></div>
+      <button id="btn-sair" class="btn btn-fantasma" type="button">Sair da conta</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ranking -->
+<div id="modal-ranking" class="modal oculto" role="dialog" aria-modal="true" aria-label="Ranking global">
+  <div class="modal-caixa">
+    <button class="fechar" data-fechar="modal-ranking" type="button" aria-label="Fechar">✕</button>
+    <h2>🏆 Ranking global</h2>
+    <p class="aviso">Melhor pontuação de cada pistoleiro.</p>
+    <div id="ranking-lista" class="lista">Carregando…</div>
+    <p id="ranking-eu" class="aviso"></p>
+  </div>
+</div>
+
+<script src="/game.js"></script>
+</body>
+</html>

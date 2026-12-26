@@ -1,0 +1,10 @@
+# Mira Certeira — Cloudflare Pages
+name = "mira-certeira"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+# Variáveis secretas NÃO vão aqui nem no código. Configure no Pages
+# (Settings > Variables and secrets), em Production e Preview:
+#   DATABASE_URL  = connection string do banco Neon deste sistema
+#   JWT_SECRET    = texto aleatório longo, só deste sistema
+# Build command na Cloudflare: npm install

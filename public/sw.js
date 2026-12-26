@@ -1,0 +1,28 @@
+// Service worker do Mira Certeira: guarda o jogo pra abrir rápido/instalar.
+// A API (/api/) nunca é cacheada — conta e ranking sempre vêm do servidor.
+const CACHE = "mira-certeira-v1";
+const ARQUIVOS = ["/", "/index.html", "/styles.css", "/game.js",
+  "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys()
+    .then((chaves) => Promise.all(chaves.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.pathname.startsWith("/api/")) return;
+  e.respondWith(
+    fetch(e.request)
+      .then((resp) => {
+        const copia = resp.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copia));
+        return resp;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true })
+        .then((r) => r || caches.match("/index.html")))
+  );
+});

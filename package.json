@@ -1,0 +1,1 @@
+{"dependencies":{"@neondatabase/serverless":"^1.0.0"},"description":"Mira Certeira: jogo de tiro Velho Oeste com contas e ranking global. Cloudflare Pages + Neon.","devDependencies":{"wrangler":"^4.0.0"},"name":"mira-certeira","private":true,"scripts":{"dev":"wrangler pages dev public","test":"node --test \"tests/*.test.mjs\""},"type":"module","version":"1.0.0"}
