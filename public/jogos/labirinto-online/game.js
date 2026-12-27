@@ -9,7 +9,7 @@ import {
 
 // ⚠️ URL do servidor de sala: troque pelo subdomínio real depois de
 // publicar o Worker (ver README, seção Labirinto Online).
-const SERVIDOR = "https://jogosdaqui-labirinto.SEU-SUBDOMINIO.workers.dev";
+const SERVIDOR = "https://jogosdaqui-labirinto.fen-andosilva2121.workers.dev";
 
 const $ = (id) => document.getElementById(id);
 const escapar = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
