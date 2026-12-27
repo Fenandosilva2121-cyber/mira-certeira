@@ -111,6 +111,7 @@ function mostrar(id) {
     $(tela).classList.toggle("oculto", tela !== id);
   if (!id) for (const tela of ["tela-inicio", "tela-lobby", "tela-menu", "tela-fim"])
     $(tela).classList.add("oculto");
+  atualizarVirar();
 }
 
 function atualizarVirar() {
@@ -118,6 +119,10 @@ function atualizarVirar() {
   const retrato = window.matchMedia("(orientation: portrait) and (max-width: 820px)").matches;
   document.body.classList.toggle("aguardando-virar", emCorrida && retrato);
   document.body.classList.toggle("correndo", emCorrida);
+  // HUD e joystick só aparecem na corrida (a classe oculto tem !important,
+  // então precisa sair daqui — sem isso os controles nunca aparecem)
+  $("hud").classList.toggle("oculto", !emCorrida);
+  $("controles").classList.toggle("oculto", !emCorrida);
 }
 window.addEventListener("resize", atualizarVirar);
 window.addEventListener("orientationchange", () => setTimeout(atualizarVirar, 60));
@@ -788,8 +793,8 @@ let joyX = 0, joyY = 0, correndoToque = false;
     joyX = dx; joyY = dy;
     bola.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
   };
-  joy.addEventListener("pointerdown", (e) => { joyId = e.pointerId; joy.setPointerCapture(joyId); moverJoy(e); });
-  joy.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) moverJoy(e); });
+  joy.addEventListener("pointerdown", (e) => { e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(joyId); moverJoy(e); });
+  joy.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) { e.preventDefault(); moverJoy(e); } });
   const soltar = () => { joyId = null; joyX = 0; joyY = 0; bola.style.transform = ""; };
   joy.addEventListener("pointerup", soltar);
   joy.addEventListener("pointercancel", soltar);
