@@ -66,9 +66,24 @@ abaixo de 150s (teto 1200). Mapeamento nas colunas de `scores`:
 andares (lobby com recepção e vão aberto, escritórios, sala de reunião
 de vidro, arquivo com estantes, copa, núcleo de elevadores, duas
 escadas largas, mezanino com guarda-corpo de vidro e ponte sobre o
-lobby), gráficos caprichados com texturas procedurais, iluminação
-quente, sombras suaves e qualidade adaptativa automática (Alta/Baixa no
-menu). Sala pública (até 12) ou código de 5 letras, partida mata-mata:
+lobby). Gráficos "ultra" dentro do que um jogo de navegador no celular
+aguenta: materiais PBR com texturas procedurais em alta resolução
+(cor + normal + rugosidade gerados em canvas), reflexo de ambiente da
+cidade noturna (PMREM) em vidro/metal/piso polido, fachada de vidro de
+verdade com caixilhos e a cidade viva lá fora (prédios com janelas
+acesas, ruas, postes, lua e estrelas), iluminação cinematográfica
+(luar com sombra suave entrando pela fachada, foco quente no lobby,
+halos de luz, feixes volumétricos leves e poeira no ar), detalhes
+instanciados (monitores com tela de verdade, teclados, cadeiras de
+escritório, plantas com folhas, extintor, bebedouro, quadros,
+interruptores, dutos), personagens e arma detalhados e efeitos por
+material (faísca em metal, estilhaço em vidro, poeira em parede,
+marcas de tiro temporárias, fumaça do cano e cápsulas ejetando).
+Qualidade no menu: **Automática** (padrão; começa no melhor nível
+provável do aparelho, sobe até o Ultra se o FPS sobrar e desce sozinha
+se cair), **Ultra ✨** (máximo, com guarda de FPS contra travar),
+**Alta** e **Baixa** — resolução interna, sombra, luzes e detalhes
+escalam por nível. Sala pública (até 12) ou código de 5 letras, partida mata-mata:
 primeiro a **15 abates** ou quem liderar em **5 minutos**; morte e
 renascimento em 3s com escudo de nascimento, placar ao vivo, pódio e
 jogar de novo. Sozinho ou com pouca gente, robôs 🤖 marcados completam

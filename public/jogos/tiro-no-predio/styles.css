@@ -349,12 +349,17 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 /* ---------- Tiro no Prédio: HUD de FPS ---------- */
 #vinheta {
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 58%, rgba(5,2,18,.42) 100%);
+  background:
+    radial-gradient(ellipse at center, transparent 52%, rgba(4,2,16,.5) 100%),
+    linear-gradient(180deg, rgba(10,6,28,.18), transparent 22%, transparent 80%, rgba(10,6,28,.22));
 }
 #dano-flash {
   position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
-  background: radial-gradient(ellipse at center, transparent 42%, rgba(229,56,59,.55) 100%);
-  transition: opacity .45s;
+  background:
+    radial-gradient(ellipse at center, transparent 36%, rgba(229,56,59,.62) 100%),
+    radial-gradient(ellipse at 18% 22%, rgba(190,20,30,.35), transparent 42%),
+    radial-gradient(ellipse at 84% 78%, rgba(190,20,30,.32), transparent 44%);
+  transition: opacity .5s;
 }
 #dano-flash.ativo { opacity: 1; transition: opacity .05s; }
 .hud-centro { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -401,12 +406,12 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .mira::before { width: 18px; height: 2.5px; }
 .mira::after { width: 2.5px; height: 18px; }
 #hitmarker {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.4);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.55) rotate(45deg);
   color: #ffd166; font-weight: 900; font-size: 1.5rem; opacity: 0;
-  text-shadow: 0 0 8px rgba(255,140,0,.9); pointer-events: none;
+  text-shadow: 0 0 10px rgba(255,140,0,.95), 0 0 3px rgba(0,0,0,.8); pointer-events: none;
 }
-#hitmarker.ativo { opacity: 1; transform: translate(-50%, -50%) scale(1); transition: opacity .05s, transform .12s; }
-#hitmarker.cabeca { color: #ff5b4d; font-size: 1.9rem; }
+#hitmarker.ativo { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); transition: opacity .05s, transform .13s cubic-bezier(.2,1.6,.4,1); }
+#hitmarker.cabeca { color: #ff5b4d; font-size: 1.95rem; text-shadow: 0 0 14px rgba(255,60,40,1), 0 0 3px rgba(0,0,0,.8); }
 .killfeed {
   position: absolute; top: 74px; right: 12px; z-index: 5; pointer-events: none;
   display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
