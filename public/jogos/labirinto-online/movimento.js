@@ -122,3 +122,25 @@ export function alinharCamera(yaw, angMovimento, dt, pausado) {
   if (pausado) return yaw;
   return suavizarAngulo(yaw, angMovimento, dt, 1.9);
 }
+
+// ---------- Primeira pessoa (FPS) ----------
+// Joystick/teclas relativos ao OLHAR: pra cima = pra onde está olhando,
+// pra baixo = ré, pros lados = strafe perpendicular ao olhar. Virar a
+// cabeça (arrastar) muda o yaw e, com ele, o que é "pra frente".
+export function velocidadeDesejadaFPS(yaw, frente, lado, mag, correndo) {
+  if (!mag || (!frente && !lado)) return { x: 0, y: 0 };
+  const d = direcaoDesejada(yaw, frente, lado);
+  const v = (correndo ? VEL_CORRER : VEL_ANDAR) * Math.min(1, mag);
+  return { x: d.dx * v, y: d.dy * v };
+}
+
+export const PITCH_MAX = 1.15; // olhar pra cima/baixo sem virar de cabeça pra baixo
+
+// Arrastar pra olhar: direita vira a cabeça pra direita (yaw diminui na
+// convenção do jogo), arrastar pra cima levanta o olhar (pitch sobe).
+export function olharComArrasto(yaw, pitch, dx, dy) {
+  return {
+    yaw: yaw - dx * 0.0045,
+    pitch: Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - dy * 0.0038)),
+  };
+}

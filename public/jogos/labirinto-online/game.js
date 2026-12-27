@@ -7,9 +7,8 @@ import {
   centroCelula, celulaDe, LARGURA, ALTURA, LARGADA, SAIDA,
 } from "./labirinto.js";
 import {
-  VEL_ANDAR, VEL_CORRER, curvaJoystick, passoVelocidade,
-  moverComColisao, alinharCamera, suavizarAngulo,
-  criarControleDirecao, atualizarDirecao, soltarDirecao,
+  curvaJoystick, passoVelocidade, moverComColisao, suavizarAngulo,
+  velocidadeDesejadaFPS, olharComArrasto,
 } from "./movimento.js";
 
 // ⚠️ URL do servidor de sala: troque pelo subdomínio real depois de
@@ -52,12 +51,12 @@ let tentativasPublica = 0;
 let lab = null;                  // labirinto da corrida atual
 let eu = { x: 1.5, y: 49.5, ang: -Math.PI / 4, angVisual: -Math.PI / 4, andando: 0 };
 let velEu = { x: 0, y: 0 };            // velocidade atual (com aceleração suave)
-const ctrlDirecao = criarControleDirecao(); // direção travada no mundo (só joystick)
-let pausaAutoAte = 0;                  // arrastar pra olhar pausa o auto-alinhamento
-let inerciaYaw = 0;                    // inércia leve ao soltar o arrasto
-let posCamera = null;                  // posição suavizada da câmera (Vector3)
-let cameraYaw = Math.PI * 0.75;  // olhando pro nordeste (saída)
-let cameraPitch = 0.34;
+let inerciaYaw = 0, inerciaPitch = 0;  // inércia leve ao soltar o arrasto
+let cameraYaw = Math.PI * 0.75;  // direção do olhar (começa pro nordeste, a saída)
+let cameraPitch = 0;             // olhar pra cima (+) / pra baixo (−)
+let faseCabeca = 0;              // balanço leve da cabeça ao andar
+let dicasAtivas = false;         // dicas de controle na primeira corrida
+const dicasUsadas = { joystick: false, olhar: false };
 const remotos = new Map();       // id -> { grupo, alvoX, alvoY, ang, nome, cor, posEstimada }
 let robos = [];                  // só no modo solo, locais, sem colocação oficial
 let revelado = new Uint8Array(LARGURA * ALTURA);
@@ -133,6 +132,34 @@ function atualizarVirar() {
   // então precisa sair daqui — sem isso os controles nunca aparecem)
   $("hud").classList.toggle("oculto", !emCorrida);
   $("controles").classList.toggle("oculto", !emCorrida);
+  $("mira").classList.toggle("oculto", !emCorrida);
+  $("dicas").classList.toggle("oculto", !(emCorrida && dicasAtivas));
+  $("dica-joystick").classList.toggle("oculto", dicasUsadas.joystick);
+  $("dica-olhar").classList.toggle("oculto", dicasUsadas.olhar);
+}
+
+let timerDicas = null;
+function mostrarDicas() {
+  try {
+    if (localStorage.getItem("jogosdaqui-labirinto-dicas")) return;
+  } catch { /* sem storage, mostra mesmo assim */ }
+  dicasAtivas = true;
+  dicasUsadas.joystick = dicasUsadas.olhar = false;
+  clearTimeout(timerDicas);
+  timerDicas = setTimeout(encerrarDicas, 9000);
+  atualizarVirar();
+}
+function encerrarDicas() {
+  if (!dicasAtivas) return;
+  dicasAtivas = false;
+  try { localStorage.setItem("jogosdaqui-labirinto-dicas", "1"); } catch { /* ok */ }
+  atualizarVirar();
+}
+function usarDica(qual) {
+  if (!dicasAtivas || dicasUsadas[qual]) return;
+  dicasUsadas[qual] = true;
+  if (dicasUsadas.joystick && dicasUsadas.olhar) encerrarDicas();
+  else atualizarVirar();
 }
 window.addEventListener("resize", atualizarVirar);
 window.addEventListener("orientationchange", () => setTimeout(atualizarVirar, 60));
@@ -356,11 +383,13 @@ $("btn-abandonar").addEventListener("click", sairParaInicio);
 $("btn-fim-inicio").addEventListener("click", sairParaInicio);
 $("btn-virar-voltar").addEventListener("click", sairParaInicio);
 $("btn-correr-denovo").addEventListener("click", () => enviarWs({ tipo: "correr-de-novo" }));
-$("btn-menu").addEventListener("click", () => mostrar("tela-menu"));
+$("btn-menu").addEventListener("click", () => { document.exitPointerLock?.(); mostrar("tela-menu"); });
 $("btn-continuar").addEventListener("click", () => mostrar(null));
 
 function sairParaInicio() {
   fase = "inicio";
+  document.exitPointerLock?.();
+  encerrarDicas();
   fecharWs();
   for (const r of remotos.values()) grupoPersonagens?.remove(r.grupo);
   remotos.clear();
@@ -428,6 +457,7 @@ let qualidade = "automatica"; // automatica | alta | baixa
 let renderer, cena, camera, grupoLabirinto = null, grupoPersonagens, portal, feixe;
 let luzesTocha = [], tochas = [];
 let meuPersonagem = null;
+let maozinhas = null; // braços simples balançando na primeira pessoa
 
 function texturaCanvas(desenhar, w = 256, h = 256) {
   const c = document.createElement("canvas");
@@ -449,7 +479,8 @@ function iniciarCena() {
   cena = new THREE.Scene();
   cena.background = new THREE.Color(0x1a1038);
   cena.fog = new THREE.Fog(0x1a1038, 30, 95);
-  camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 300);
+  camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 300);
+  cena.add(camera); // mãozinhas da primeira pessoa vão presas na câmera
 
   cena.add(new THREE.HemisphereLight(0xbfb3ff, 0x1e3a24, 0.85));
   const lua = new THREE.DirectionalLight(0xdfe8ff, 1.1);
@@ -473,6 +504,28 @@ function iniciarCena() {
 
   grupoPersonagens = new THREE.Group();
   cena.add(grupoPersonagens);
+
+  // Mãozinhas/braços nos cantos de baixo da tela (primeira pessoa),
+  // leves: 2 cápsulas de manga + 2 esferas de mão, balançando ao andar.
+  maozinhas = new THREE.Group();
+  const matManga = new THREE.MeshStandardMaterial({ color: 0x7b4dd6, roughness: 0.7 });
+  const matMao = new THREE.MeshStandardMaterial({ color: 0xffd9b3, roughness: 0.8 });
+  for (const lado of [-1, 1]) {
+    const braco = new THREE.Group();
+    const manga = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.3, 4, 10), matManga);
+    manga.position.set(0, -0.1, 0.12);
+    manga.rotation.x = 1.15;
+    const mao = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), matMao);
+    mao.position.set(0, 0.02, -0.1);
+    mao.scale.set(1, 0.85, 1.25);
+    braco.add(manga, mao);
+    braco.position.set(lado * 0.42, -0.44, -0.72);
+    braco.rotation.z = lado * -0.18;
+    braco.userData.lado = lado;
+    maozinhas.add(braco);
+  }
+  maozinhas.visible = false;
+  camera.add(maozinhas);
   for (let i = 0; i < 4; i++) {
     const luz = new THREE.PointLight(0xff9a3c, 0, 16, 1.6);
     cena.add(luz);
@@ -768,15 +821,14 @@ function prepararCorrida(seed) {
   const meuIndice = Math.max(0, jogadores.findIndex((j) => j.id === meuId));
   eu.x = c.x + (meuIndice % 5) * 0.16;
   eu.y = c.y - 0.6 + Math.floor(meuIndice / 5) * 0.16;
-  eu.ang = -Math.PI / 4;
+  eu.ang = Math.PI * 0.75;
   eu.angVisual = eu.ang;
   eu.posEstimada = null;
   velEu = { x: 0, y: 0 };
-  soltarDirecao(ctrlDirecao);
-  inerciaYaw = 0;
-  posCamera = null; // câmera nasce já atrás, sem voar até lá
-  cameraYaw = Math.PI * 0.75;
-  cameraPitch = 0.34;
+  inerciaYaw = 0; inerciaPitch = 0;
+  cameraYaw = Math.PI * 0.75; // já olhando na direção da saída
+  cameraPitch = 0;
+  mostrarDicas();
   correndoToque = false;
   $("btn-correr").classList.remove("pressionado");
   $("btn-correr").setAttribute("aria-pressed", "false");
@@ -812,6 +864,7 @@ let joyX = 0, joyY = 0, correndoToque = false;
     const mag = Math.hypot(dx, dy);
     if (mag > 1) { dx /= mag; dy /= mag; }
     joyX = dx; joyY = dy;
+    if (mag > 0.35) usarDica("joystick");
     bola.style.transform = `translate(${dx * 38}px, ${dy * 38}px)`;
   };
   const comecarJoy = (e) => {
@@ -852,35 +905,59 @@ let joyX = 0, joyY = 0, correndoToque = false;
   });
 }
 
-// Arrastar pra olhar (mouse ou dedo fora da zona do joystick), com
-// inércia leve e pausa do auto-alinhamento da câmera por ~2s.
+// Arrastar na metade direita = olhar/virar a cabeça (é assim que muda
+// de direção na primeira pessoa). No PC, clicar trava o mouse
+// (pointer lock) e mover o mouse olha; Esc solta. Arrastar também
+// funciona no PC se o pointer lock não pegar.
 let arrastandoOlhar = null;
 {
   let ultimoX = 0, ultimoY = 0, ultimoT = 0;
   const tela = $("tela3d");
+  const aplicarOlhar = (dx, dy, agora) => {
+    const antes = { yaw: cameraYaw, pitch: cameraPitch };
+    ({ yaw: cameraYaw, pitch: cameraPitch } =
+      olharComArrasto(cameraYaw, cameraPitch, dx, dy));
+    const dt = Math.max(1, agora - ultimoT) / 1000;
+    inerciaYaw = (cameraYaw - antes.yaw) / dt;
+    inerciaPitch = (cameraPitch - antes.pitch) / dt;
+    ultimoT = agora;
+    if (Math.abs(dx) + Math.abs(dy) > 6) usarDica("olhar");
+  };
   tela.addEventListener("pointerdown", (e) => {
+    const emCorrida = fase === "contagem" || fase === "correndo";
+    if (!emCorrida) return;
+    // No toque, olhar é na metade direita (a esquerda é do joystick).
+    if (e.pointerType !== "mouse") {
+      const r = $("palco").getBoundingClientRect();
+      if (e.clientX < r.left + r.width / 2) return;
+    } else if (!ehToque && renderer?.domElement.requestPointerLock &&
+               document.pointerLockElement !== renderer.domElement) {
+      try {
+        const promessa = renderer.domElement.requestPointerLock();
+        promessa?.catch?.(() => { /* arrastar continua valendo */ });
+      } catch { /* arrastar continua valendo */ }
+    }
     arrastandoOlhar = e.pointerId; ultimoX = e.clientX; ultimoY = e.clientY;
-    ultimoT = performance.now(); inerciaYaw = 0;
-    pausaAutoAte = performance.now() + 2000;
+    ultimoT = performance.now(); inerciaYaw = 0; inerciaPitch = 0;
   });
   tela.addEventListener("pointermove", (e) => {
     if (e.pointerId !== arrastandoOlhar) return;
-    const agora = performance.now();
-    const dYaw = -(e.clientX - ultimoX) * 0.0042;
-    cameraYaw += dYaw;
-    cameraPitch = Math.max(0.1, Math.min(1.0, cameraPitch + (e.clientY - ultimoY) * 0.0035));
-    const dt = Math.max(1, agora - ultimoT) / 1000;
-    inerciaYaw = dYaw / dt;
-    ultimoX = e.clientX; ultimoY = e.clientY; ultimoT = agora;
-    pausaAutoAte = agora + 2000;
+    aplicarOlhar(e.clientX - ultimoX, e.clientY - ultimoY, performance.now());
+    ultimoX = e.clientX; ultimoY = e.clientY;
   });
   for (const ev of ["pointerup", "pointercancel"])
     tela.addEventListener(ev, (e) => {
       if (e.pointerId !== arrastandoOlhar) return;
       arrastandoOlhar = null;
-      pausaAutoAte = performance.now() + 2000;
       if (Math.abs(inerciaYaw) < 0.4) inerciaYaw = 0;
+      if (Math.abs(inerciaPitch) < 0.4) inerciaPitch = 0;
     });
+  document.addEventListener("mousemove", (e) => {
+    if (!renderer || document.pointerLockElement !== renderer.domElement) return;
+    if (fase !== "contagem" && fase !== "correndo") return;
+    aplicarOlhar(e.movementX, e.movementY, performance.now());
+    inerciaYaw = 0; inerciaPitch = 0; // mouse travado não tem inércia
+  });
 }
 
 function entradaMovimento() {
@@ -899,26 +976,17 @@ function entradaMovimento() {
 
 let ultimoEnvioPosicao = 0;
 function atualizarEu(dt, agora) {
+  eu.ang = cameraYaw; // pros outros jogadores, você olha pra onde a câmera olha
   if (fase !== "correndo" || minhaColocacao || !lab) {
-    eu.andando = 0; velEu = { x: 0, y: 0 }; soltarDirecao(ctrlDirecao);
+    eu.andando = 0; velEu = { x: 0, y: 0 };
     return;
   }
   const { frente, lado, correndo, mag } = entradaMovimento();
 
-  // Direção só pelo joystick/teclas: puxar pra baixo dá ré, pros lados
-  // vira pra lá — sem precisar arrastar a câmera. A câmera alinha atrás
-  // do personagem sozinha (pausa ~2s se ele arrastar pra olhar).
-  let alvoVel = { x: 0, y: 0 };
-  if (mag > 0 && (frente || lado)) {
-    const angAlvo = atualizarDirecao(ctrlDirecao, cameraYaw, frente, lado);
-    eu.ang = suavizarAngulo(eu.ang, angAlvo, dt, 11); // personagem vira suave
-    const velocidade = (correndo ? VEL_CORRER : VEL_ANDAR) * mag;
-    alvoVel = { x: Math.sin(angAlvo) * velocidade, y: Math.cos(angAlvo) * velocidade };
-    if (arrastandoOlhar === null)
-      cameraYaw = alinharCamera(cameraYaw, angAlvo, dt, agora < pausaAutoAte);
-  } else {
-    soltarDirecao(ctrlDirecao);
-  }
+  // Primeira pessoa: joystick relativo ao olhar — cima anda pra onde
+  // está olhando, baixo dá ré, lados fazem strafe. Virar a cabeça
+  // (arrastar à direita) muda o que é "pra frente".
+  const alvoVel = velocidadeDesejadaFPS(cameraYaw, frente, lado, mag, correndo);
 
   // Aceleração/desaceleração curtas, sem patinar.
   velEu = passoVelocidade(velEu, alvoVel, dt);
@@ -1023,19 +1091,26 @@ function loop(agora) {
   atualizarRobos(dt);
 
   // Inércia leve do arrasto pra olhar (decai rápido, sem girar sozinha)
-  if (arrastandoOlhar === null && inerciaYaw !== 0) {
+  if (arrastandoOlhar === null && (inerciaYaw !== 0 || inerciaPitch !== 0)) {
     cameraYaw += inerciaYaw * dt;
-    inerciaYaw *= Math.exp(-dt * 4.5);
+    cameraPitch = Math.max(-1.15, Math.min(1.15, cameraPitch + inerciaPitch * dt));
+    const decai = Math.exp(-dt * 4.5);
+    inerciaYaw *= decai; inerciaPitch *= decai;
     if (Math.abs(inerciaYaw) < 0.02) inerciaYaw = 0;
+    if (Math.abs(inerciaPitch) < 0.02) inerciaPitch = 0;
   }
 
-  // Personagem local + câmera atrás
+  // Personagem local: na primeira pessoa o próprio corpo some da tela
+  // (os outros jogadores continuam vendo ele normalmente).
+  const emJogo = fase === "contagem" || fase === "correndo" || fase === "fim";
   if (meuPersonagem) {
     eu.angVisual = suavizarAngulo(eu.angVisual, eu.ang, dt, 14);
     meuPersonagem.position.set(mundoX(eu.x), 0, mundoZ(eu.y));
     meuPersonagem.rotation.y = eu.angVisual;
-    animarPersonagem(meuPersonagem, eu.andando, dt);
+    meuPersonagem.visible = !emJogo;
+    if (!emJogo) animarPersonagem(meuPersonagem, eu.andando, dt);
   }
+  if (maozinhas) maozinhas.visible = emJogo;
   // Remotos com interpolação suave
   for (const r of remotos.values()) {
     const k = Math.min(1, dt * 10);
@@ -1049,20 +1124,30 @@ function loop(agora) {
     animarPersonagem(r.grupo, vel, dt);
   }
 
-  const emJogo = fase === "contagem" || fase === "correndo" || fase === "fim";
   if (emJogo) {
-    // Câmera mais perto e baixa, seguindo com suavização (sem tremer):
-    // mostra o personagem e o caminho à frente.
-    const dist = 8.2;
-    const alvo = new THREE.Vector3(mundoX(eu.x), 1.5, mundoZ(eu.y));
-    const desejada = new THREE.Vector3(
-      alvo.x - Math.sin(cameraYaw) * Math.cos(cameraPitch) * dist,
-      alvo.y + Math.sin(cameraPitch) * dist,
-      alvo.z - Math.cos(cameraYaw) * Math.cos(cameraPitch) * dist);
-    if (!posCamera) posCamera = desejada.clone();
-    else posCamera.lerp(desejada, 1 - Math.exp(-dt * 7));
-    camera.position.copy(posCamera);
-    camera.lookAt(alvo.x + Math.sin(cameraYaw) * 2.4, 1.3, alvo.z + Math.cos(cameraYaw) * 2.4);
+    // Primeira pessoa: câmera nos olhos (~1,6), balanço leve de cabeça
+    // ao andar/correr (sem enjoar) e FOV abrindo um pouco ao correr.
+    const intensidade = Math.min(1, eu.andando / 4);
+    if (eu.andando > 0.3) faseCabeca += dt * (5 + eu.andando * 1.7);
+    const balancoY = Math.sin(faseCabeca * 2) * 0.035 * intensidade;
+    const olho = new THREE.Vector3(mundoX(eu.x), 1.62 + balancoY, mundoZ(eu.y));
+    camera.position.copy(olho);
+    camera.lookAt(
+      olho.x + Math.sin(cameraYaw) * Math.cos(cameraPitch),
+      olho.y + Math.sin(cameraPitch),
+      olho.z + Math.cos(cameraYaw) * Math.cos(cameraPitch));
+    camera.rotateZ(Math.sin(faseCabeca) * 0.007 * intensidade);
+    const fovAlvo = eu.andando > 4.4 ? 78 : 72;
+    if (Math.abs(camera.fov - fovAlvo) > 0.05) {
+      camera.fov += (fovAlvo - camera.fov) * (1 - Math.exp(-dt * 5));
+      camera.updateProjectionMatrix();
+    }
+    // Mãozinhas balançando em oposição, acompanhando o passo.
+    if (maozinhas) for (const braco of maozinhas.children) {
+      const lado = braco.userData.lado;
+      braco.position.y = -0.44 + Math.sin(faseCabeca + (lado > 0 ? Math.PI : 0)) * 0.035 * intensidade;
+      braco.position.z = -0.72 + Math.cos(faseCabeca + (lado > 0 ? Math.PI : 0)) * 0.03 * intensidade;
+    }
   } else {
     // Vitrine atrás dos painéis: câmera lenta sobre o labirinto de exemplo.
     const t = agora / 24000;

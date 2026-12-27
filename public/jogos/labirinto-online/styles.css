@@ -326,3 +326,22 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
   .salas { grid-template-columns: 1fr 1fr; }
   .lobby-jogadores, .podio { max-height: 30dvh; }
 }
+
+/* Primeira pessoa: mira central discreta + dicas da primeira corrida */
+.mira {
+  position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none;
+  width: 7px; height: 7px; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 0 0 2px rgba(10,5,30,.55), 0 0 10px rgba(255,255,255,.5);
+}
+.dicas { position: absolute; inset: auto 0 22% 0; z-index: 5; pointer-events: none; }
+.dica {
+  position: absolute; bottom: 0; font-weight: 900; font-size: clamp(.95rem, 3.4vw, 1.2rem);
+  color: #fff; background: rgba(18, 8, 46, .78); border: 2px solid rgba(255, 217, 138, .8);
+  border-radius: 999px; padding: 9px 16px; text-shadow: 0 2px 0 rgba(0,0,0,.4);
+  animation: dica-pulsa 1s ease-in-out infinite alternate;
+}
+.dica-esq { left: 5%; }
+.dica-dir { right: 5%; }
+@keyframes dica-pulsa { from { transform: scale(1); } to { transform: scale(1.07); } }

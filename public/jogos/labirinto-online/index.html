@@ -40,6 +40,11 @@
         </div>
       </div>
     </div>
+    <div id="mira" class="mira oculto" aria-hidden="true"></div>
+    <div id="dicas" class="dicas oculto" aria-hidden="true">
+      <span id="dica-joystick" class="dica dica-esq">🕹️ Joystick pra andar</span>
+      <span id="dica-olhar" class="dica dica-dir">Arraste pra olhar 👉</span>
+    </div>
     <div id="toast" class="toast oculto" role="status"></div>
     <div id="contagem" class="contagem oculto" aria-live="polite"></div>
 
@@ -66,9 +71,9 @@
     <!-- Tela inicial: nome, sala e conta em pé; virar só na corrida -->
     <div id="tela-inicio" class="painel">
       <h1>🌀 Labirinto Online</h1>
-      <p class="sub">Corrida <strong>multiplayer em tempo real</strong> num labirinto 3D gigante:
-        todo mundo larga junto, vê um ao outro correndo, e quem achar a
-        <strong>saída brilhante</strong> primeiro vence. 🏁</p>
+      <p class="sub">Corrida <strong>multiplayer em tempo real</strong> num labirinto 3D gigante,
+        <strong>pelos olhos do personagem</strong>: joystick pra andar, arraste pra olhar e virar.
+        Todo mundo larga junto e quem achar a <strong>saída brilhante</strong> primeiro vence. 🏁</p>
       <label class="campo">Seu nome no jogo
         <input id="in-nome-jogador" type="text" maxlength="24" autocomplete="nickname"
                placeholder="Ex.: Fernando">
@@ -146,7 +151,7 @@
       </div>
     </div>
   </section>
-  <p class="rodape"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> anda · arraste o mouse pra olhar ·
+  <p class="rodape"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> anda · clique e mova o mouse pra olhar ·
     <kbd>Shift</kbd> corre · <kbd>P</kbd> menu</p>
 </main>
 
