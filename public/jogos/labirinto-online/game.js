@@ -505,27 +505,6 @@ function iniciarCena() {
   grupoPersonagens = new THREE.Group();
   cena.add(grupoPersonagens);
 
-  // Mãozinhas/braços nos cantos de baixo da tela (primeira pessoa),
-  // leves: 2 cápsulas de manga + 2 esferas de mão, balançando ao andar.
-  maozinhas = new THREE.Group();
-  const matManga = new THREE.MeshStandardMaterial({ color: 0x7b4dd6, roughness: 0.7 });
-  const matMao = new THREE.MeshStandardMaterial({ color: 0xffd9b3, roughness: 0.8 });
-  for (const lado of [-1, 1]) {
-    const braco = new THREE.Group();
-    const manga = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.3, 4, 10), matManga);
-    manga.position.set(0, -0.1, 0.12);
-    manga.rotation.x = 1.15;
-    const mao = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), matMao);
-    mao.position.set(0, 0.02, -0.1);
-    mao.scale.set(1, 0.85, 1.25);
-    braco.add(manga, mao);
-    braco.position.set(lado * 0.42, -0.44, -0.72);
-    braco.rotation.z = lado * -0.18;
-    braco.userData.lado = lado;
-    maozinhas.add(braco);
-  }
-  maozinhas.visible = false;
-  camera.add(maozinhas);
   for (let i = 0; i < 4; i++) {
     const luz = new THREE.PointLight(0xff9a3c, 0, 16, 1.6);
     cena.add(luz);
