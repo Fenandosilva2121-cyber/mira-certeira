@@ -4,7 +4,7 @@
 // por aqui (service worker só intercepta HTTP). A biblioteca Three.js
 // (CDN, Floresta Aberta e Labirinto Online) entra no cache em runtime na
 // primeira visita com rede.
-const CACHE = "jogosdaqui-v4";
+const CACHE = "jogosdaqui-v5";
 const ARQUIVOS = [
   "/", "/index.html", "/portal.css", "/portal.js",
   "/shared/conta.css", "/shared/conta.js",
@@ -17,7 +17,7 @@ const ARQUIVOS = [
   "/jogos/floresta-aberta/styles.css", "/jogos/floresta-aberta/game.js",
   "/jogos/labirinto-online/", "/jogos/labirinto-online/index.html",
   "/jogos/labirinto-online/styles.css", "/jogos/labirinto-online/game.js",
-  "/jogos/labirinto-online/labirinto.js",
+  "/jogos/labirinto-online/labirinto.js", "/jogos/labirinto-online/movimento.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
 ];
 
