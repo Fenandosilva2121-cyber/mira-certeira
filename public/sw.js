@@ -1,7 +1,8 @@
 // Service worker do portal JogosDaqui: guarda o catálogo e os jogos pra
 // abrir rápido/instalar. A API (/api/) nunca é cacheada — conta e ranking
-// sempre vêm do servidor.
-const CACHE = "jogosdaqui-v1";
+// sempre vêm do servidor. A biblioteca Three.js (CDN, Floresta Aberta)
+// entra no cache em runtime na primeira visita com rede.
+const CACHE = "jogosdaqui-v2";
 const ARQUIVOS = [
   "/", "/index.html", "/portal.css", "/portal.js",
   "/shared/conta.css", "/shared/conta.js",
@@ -10,6 +11,8 @@ const ARQUIVOS = [
   "/jogos/mira-certeira/icons/icon-192.png", "/jogos/mira-certeira/icons/icon-512.png",
   "/jogos/velocidade-maxima/", "/jogos/velocidade-maxima/index.html",
   "/jogos/velocidade-maxima/styles.css", "/jogos/velocidade-maxima/game.js",
+  "/jogos/floresta-aberta/", "/jogos/floresta-aberta/index.html",
+  "/jogos/floresta-aberta/styles.css", "/jogos/floresta-aberta/game.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
 ];
 

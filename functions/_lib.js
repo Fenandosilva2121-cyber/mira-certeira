@@ -52,7 +52,7 @@ export function validarLogin({ email, password } = {}) {
 
 // ---------- Jogos do portal JogosDaqui ----------
 // Conta única, ranking por jogo. A whitelist é a fonte da verdade dos slugs.
-export const JOGOS = ["mira-certeira", "velocidade-maxima"];
+export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta"];
 export const JOGO_PADRAO = "mira-certeira"; // compatível com o que já está no ar
 
 export function validarJogo(game) {
@@ -94,6 +94,81 @@ function validarPontuacaoCorrida(p) {
   } };
 }
 
+// Fórmula de pontos da Floresta Aberta, recalculada no servidor a partir
+// da contagem de cada ação (o cliente manda o detalhamento, não só o total):
+//   árvore derrubada 40 · tora entregue 80 · prisão 120 · animal libertado 100
+//   muda plantada 50 · açaí colhido 30 · animal curado 90 · invasor espantado 70
+//   caça 110 · beber água 20
+// + 150 por objetivo da missão concluído (3 objetivos por personagem)
+// + 500 de bônus ao completar a missão inteira.
+// Cada personagem só pontua nas ações do próprio papel, e os objetivos
+// são conferidos contra as contagens (não dá pra declarar objetivo sem ação).
+export const PAPEIS_FLORESTA = {
+  1: { nome: "madeireiro", acoes: { arvores: 40, toras: 80 },
+       objetivos: [["arvores", 5], ["toras", 5], ["toras", 12]] },
+  2: { nome: "policia", acoes: { prisoes: 120, libertados: 100 },
+       objetivos: [["prisoes", 3], ["libertados", 3], ["prisoes", 6]] },
+  3: { nome: "indio", acoes: { mudas: 50, acai: 30, curas: 90, espantados: 70 },
+       objetivos: [["mudas", 5], ["acai", 5], ["curas", 3]] },
+  4: { nome: "onca", acoes: { cacadas: 110, agua: 20 },
+       objetivos: [["cacadas", 3], ["agua", 2], ["cacadas", 6]] },
+};
+export const ACOES_FLORESTA = [
+  "arvores", "toras", "prisoes", "libertados", "mudas",
+  "acai", "curas", "espantados", "cacadas", "agua",
+];
+
+export function pontosFloresta({ papel, contagens = {} } = {}) {
+  const def = PAPEIS_FLORESTA[papel];
+  if (!def) return { erro: "Personagem inválido." };
+  let pontosAcoes = 0, acoes = 0;
+  for (const [acao, valor] of Object.entries(def.acoes)) {
+    const n = contagens[acao] || 0;
+    pontosAcoes += n * valor;
+    acoes += n;
+  }
+  const objetivos = def.objetivos
+    .filter(([acao, meta]) => (contagens[acao] || 0) >= meta).length;
+  const bonus = objetivos * 150 + (objetivos === 3 ? 500 : 0);
+  return { score: pontosAcoes + bonus, pontosAcoes, bonus, objetivos, acoes };
+}
+
+function validarPontuacaoFloresta(p) {
+  const { score, papel, durationSec } = p;
+  const def = PAPEIS_FLORESTA[papel];
+  if (!def) return { erro: "Personagem inválido." };
+  if (!Number.isInteger(score) || score < 0) return { erro: "Campo inválido: score." };
+  if (!Number.isInteger(durationSec) || durationSec < 20 || durationSec > 3600)
+    return { erro: "Tempo de sessão inválido." };
+  const contagens = {};
+  for (const acao of ACOES_FLORESTA) {
+    const n = p[acao] === undefined ? 0 : p[acao];
+    if (!Number.isInteger(n) || n < 0 || n > 300) return { erro: `Campo inválido: ${acao}.` };
+    if (n > 0 && !(acao in def.acoes))
+      return { erro: `Ação ${acao} não é do personagem escolhido.` };
+    contagens[acao] = n;
+  }
+  // Tora entregue exige árvore derrubada antes (cada árvore rende 1 tora).
+  if (contagens.toras > contagens.arvores)
+    return { erro: "Toras entregues sem árvores derrubadas." };
+  const calc = pontosFloresta({ papel, contagens });
+  if (calc.acoes === 0) return { erro: "Sessão sem nenhuma ação pontuada." };
+  // Cada ação leva tempo de deslocamento/execução: no máximo 1 a cada 3s.
+  if (calc.acoes > Math.floor(durationSec / 3) + 6)
+    return { erro: "Ações demais para o tempo de sessão." };
+  if (score !== calc.score)
+    return { erro: "Pontuação incompatível com as ações da sessão." };
+  // Mapeamento pras colunas existentes: wave = personagem (1-4),
+  // shots = ações totais, hits = objetivos concluídos,
+  // headshots = 1 se completou a missão, kills = ações totais.
+  return { valor: {
+    game: "floresta-aberta", score, wave: papel,
+    shots: calc.acoes, hits: calc.objetivos,
+    headshots: calc.objetivos === 3 ? 1 : 0,
+    kills: calc.acoes, durationSec,
+  } };
+}
+
 // Anti-abuso razoável: os números da partida precisam ser coerentes entre si.
 // Regras do Mira Certeira: onda = 1 + floor(abates/8); maior prêmio
 // por abate é o dourado (500) com headshot (+50%) e combo até x5 = 3.750.
@@ -101,6 +176,7 @@ export function validarPontuacao(p = {}) {
   const jogo = validarJogo(p.game);
   if (jogo.erro) return jogo;
   if (jogo.game === "velocidade-maxima") return validarPontuacaoCorrida(p);
+  if (jogo.game === "floresta-aberta") return validarPontuacaoFloresta(p);
   const campos = ["score", "wave", "shots", "hits", "headshots", "kills", "durationSec"];
   const v = {};
   for (const c of campos) {

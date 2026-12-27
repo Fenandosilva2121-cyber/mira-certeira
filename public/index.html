@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JogosDaqui — sua loja de jogos</title>
-<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
+<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima, Floresta Aberta e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -41,6 +41,7 @@
       <button class="chip ativa" type="button" data-categoria="todos">Todos</button>
       <button class="chip" type="button" data-categoria="tiro">🎯 Tiro</button>
       <button class="chip" type="button" data-categoria="corrida">🏎️ Corrida</button>
+      <button class="chip" type="button" data-categoria="aventura">🌳 Aventura</button>
       <button class="chip" type="button" data-categoria="em-breve">✨ Em breve</button>
     </div>
   </section>
@@ -129,6 +130,62 @@
         <div class="card-acoes">
           <a class="btn btn-jogar" href="/jogos/velocidade-maxima/">▶ Jogar</a>
           <button class="btn btn-fantasma" type="button" data-ranking-jogo="velocidade-maxima">🏆 Ranking</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" data-categoria="aventura" data-busca="floresta aberta aventura mundo aberto 3d indio onca policia ambiental madeireiro rio aldeia animais">
+      <div class="capa capa-floresta" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuFloresta" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7ec8e3"/><stop offset=".6" stop-color="#cdeac0"/>
+              <stop offset="1" stop-color="#eaf7d8"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuFloresta)"/>
+          <circle cx="332" cy="42" r="24" fill="#fff3b0"/>
+          <path d="M0 118 L80 78 L160 118 Z" fill="#4a7c59"/>
+          <path d="M190 118 L290 66 L400 118 Z" fill="#386641"/>
+          <rect y="116" width="400" height="109" fill="#2d6a4f"/>
+          <path d="M238 225 q14-52 4-109 l34 0 q8 57 26 109 Z" fill="#48cae4"/>
+          <path d="M252 225 q10-52 2-109" stroke="#ade8f4" stroke-width="5" fill="none"/>
+          <g>
+            <rect x="216" y="158" width="104" height="9" rx="3" fill="#8a5a2b"/>
+            <path d="M226 158 v-16 M310 158 v-16 M226 146 h84" stroke="#6f4518" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <g>
+            <rect x="42" y="150" width="9" height="34" fill="#5b3a1a"/>
+            <circle cx="46" cy="128" r="34" fill="#1b4332"/><circle cx="24" cy="146" r="22" fill="#2d6a4f"/><circle cx="70" cy="146" r="22" fill="#40916c"/>
+            <rect x="128" y="158" width="8" height="28" fill="#5b3a1a"/>
+            <circle cx="132" cy="140" r="27" fill="#1b4332"/><circle cx="112" cy="154" r="17" fill="#40916c"/><circle cx="152" cy="154" r="17" fill="#2d6a4f"/>
+            <rect x="342" y="152" width="8" height="30" fill="#5b3a1a"/>
+            <circle cx="346" cy="132" r="29" fill="#1b4332"/><circle cx="324" cy="148" r="18" fill="#2d6a4f"/><circle cx="368" cy="148" r="18" fill="#40916c"/>
+          </g>
+          <g>
+            <ellipse cx="104" cy="202" rx="26" ry="13" fill="#e8a13a"/>
+            <circle cx="128" cy="192" r="11" fill="#e8a13a"/>
+            <path d="M120 184 l4-8 5 7 M132 184 l5-7 4 8" fill="#e8a13a"/>
+            <path d="M80 196 q-16 2 -18 14" stroke="#e8a13a" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <g fill="#3a2410"><circle cx="96" cy="198" r="3"/><circle cx="110" cy="206" r="3"/><circle cx="88" cy="208" r="2.6"/><circle cx="118" cy="196" r="2.6"/><circle cx="126" cy="190" r="2.2"/></g>
+            <rect x="88" y="210" width="6" height="13" fill="#d98e2b"/><rect x="112" y="210" width="6" height="13" fill="#d98e2b"/>
+          </g>
+          <g fill="#ffffff" opacity=".9">
+            <path d="M66 52 q8-8 16 0 q8-8 16 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M150 34 q7-7 14 0 q7-7 14 0" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <span class="selo">🌳 Aventura</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Floresta Aberta</h2>
+        <p>Mundo aberto 3D com rio, aldeia e animais. Escolha quem ser:
+          <strong>madeireiro, polícia ambiental, índio ou onça-pintada</strong>,
+          cumpra a missão e explore livre.</p>
+        <ul class="card-meta"><li>🐆 4 personagens</li><li>🌙 Dia e noite</li><li>🏆 Ranking global</li></ul>
+        <div class="card-acoes">
+          <a class="btn btn-jogar" href="/jogos/floresta-aberta/">▶ Jogar</a>
+          <button class="btn btn-fantasma" type="button" data-ranking-jogo="floresta-aberta">🏆 Ranking</button>
         </div>
       </div>
     </article>

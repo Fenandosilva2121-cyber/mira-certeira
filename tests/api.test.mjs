@@ -119,3 +119,67 @@ test("pontuação da corrida incoerente é rejeitada", () => {
   ];
   for (const c of casos) assert.ok(validarPontuacao(c).erro, JSON.stringify(c));
 });
+
+import { pontosFloresta } from "../functions/_lib.js";
+
+// Índio completando a missão: 5 mudas (250) + 5 açaí (150) + 3 curas (270)
+// = 670 de ações + 3 objetivos (450) + bônus de missão (500) = 1620.
+const florestaOk = {
+  game: "floresta-aberta", papel: 3, mudas: 5, acai: 5, curas: 3,
+  durationSec: 240, score: 1620,
+};
+
+test("fórmula da floresta: ações + objetivos + bônus de missão", () => {
+  const calc = pontosFloresta({ papel: 3, contagens: { mudas: 5, acai: 5, curas: 3 } });
+  assert.equal(calc.pontosAcoes, 670);
+  assert.equal(calc.objetivos, 3);
+  assert.equal(calc.bonus, 950);
+  assert.equal(calc.score, 1620);
+  assert.equal(calc.acoes, 13);
+  // Madeireiro sem completar: 5 árvores (200) + 5 toras (400)
+  // + 2 objetivos (300) = 900, sem bônus de missão.
+  const mad = pontosFloresta({ papel: 1, contagens: { arvores: 5, toras: 5 } });
+  assert.equal(mad.score, 900);
+  assert.equal(mad.objetivos, 2);
+  // Onça: 6 caças (660) + 2 águas (40) + 950 = 1650.
+  assert.equal(pontosFloresta({ papel: 4, contagens: { cacadas: 6, agua: 2 } }).score, 1650);
+  assert.ok(pontosFloresta({ papel: 9, contagens: {} }).erro);
+});
+
+test("pontuação da floresta coerente passa e mapeia pras colunas", () => {
+  assert.equal(validarJogo("floresta-aberta").game, "floresta-aberta");
+  const v = validarPontuacao(florestaOk).valor;
+  assert.equal(v.game, "floresta-aberta");
+  assert.equal(v.wave, 3);       // personagem: índio
+  assert.equal(v.shots, 13);     // ações totais
+  assert.equal(v.hits, 3);       // objetivos concluídos
+  assert.equal(v.headshots, 1);  // missão completa
+  assert.equal(v.kills, 13);     // ações totais
+  // Sessão parcial de polícia também vale: 3 prisões (360) + 1 objetivo (150).
+  const parcial = validarPontuacao({
+    game: "floresta-aberta", papel: 2, prisoes: 3, durationSec: 180, score: 510,
+  }).valor;
+  assert.equal(parcial.wave, 2);
+  assert.equal(parcial.headshots, 0);
+});
+
+test("pontuação da floresta incoerente é rejeitada", () => {
+  const casos = [
+    { ...florestaOk, score: 1621 },                    // fora da fórmula
+    { ...florestaOk, score: 99999 },                   // teto sem merecer
+    { ...florestaOk, papel: 5 },                       // personagem inexistente
+    { ...florestaOk, papel: 0 },
+    { ...florestaOk, cacadas: 2 },                     // ação de outro papel
+    { ...florestaOk, durationSec: 10 },                // sessão curta demais
+    { ...florestaOk, durationSec: 20 },                // 13 ações em 20s: rápido demais
+    { ...florestaOk, mudas: 301 },                     // contagem absurda
+    { ...florestaOk, mudas: -1 },
+    { ...florestaOk, mudas: 2.5 },
+    // toras sem árvores derrubadas
+    { game: "floresta-aberta", papel: 1, toras: 4, durationSec: 200, score: 320 },
+    // sessão sem nenhuma ação
+    { game: "floresta-aberta", papel: 4, durationSec: 120, score: 0 },
+    { game: "floresta-aberta" },
+  ];
+  for (const c of casos) assert.ok(validarPontuacao(c).erro, JSON.stringify(c));
+});

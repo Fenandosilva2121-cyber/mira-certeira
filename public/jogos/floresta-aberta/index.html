@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Floresta Aberta — mundo aberto 3D | JogosDaqui</title>
+<meta name="description" content="Mundo aberto 3D na floresta: rio, aldeia, animais e dia e noite. Seja madeireiro, polícia ambiental, índio ou onça-pintada. Ranking global no JogosDaqui.">
+<meta name="theme-color" content="#0d2818">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/conta.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>🌳 Floresta Aberta</span></div>
+  <nav class="acoes">
+    <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+    <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
+  </nav>
+</header>
+
+<main class="palco-wrap">
+  <section id="palco" class="palco" aria-label="Área do jogo">
+    <div id="tela3d"></div>
+
+    <!-- HUD da exploração -->
+    <div id="hud" class="hud oculto">
+      <div class="hud-esq">
+        <div class="hud-missao">
+          <small id="hud-papel">🌳 Missão</small>
+          <ul id="hud-objetivos"></ul>
+        </div>
+        <div class="hud-vigor"><span>💪 Vigor</span>
+          <div class="barra"><div id="vigor-nivel"></div></div>
+        </div>
+        <div id="hud-procurado" class="hud-procurado oculto"></div>
+      </div>
+      <div class="hud-dir">
+        <div class="hud-item"><small>Pontos</small><strong id="hud-pontos">0</strong></div>
+        <div class="hud-item"><small>Tempo</small><strong id="hud-tempo">0:00</strong></div>
+        <canvas id="minimapa" width="132" height="132" aria-label="Minimapa"></canvas>
+        <div class="hud-botoes">
+          <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+          <button id="btn-pausa" class="btn-icone" type="button" aria-label="Pausar">⏸️</button>
+          <button id="btn-encerrar" class="btn-icone" type="button" aria-label="Encerrar e enviar pontuação">🏁</button>
+        </div>
+      </div>
+    </div>
+    <div id="toast" class="toast oculto" role="status"></div>
+    <p id="ranking-status" class="ranking-status oculto"></p>
+
+    <!-- Controles de toque (celular) -->
+    <div id="controles" class="controles oculto">
+      <div id="joystick" class="joystick" aria-label="Mover">
+        <div id="joystick-bola" class="joystick-bola"></div>
+      </div>
+      <div class="botoes-acao">
+        <button id="btn-correr" class="ctl ctl-correr" type="button" aria-label="Correr">🏃</button>
+        <button id="btn-pular" class="ctl" type="button" aria-label="Pular">⬆️</button>
+        <button id="btn-acao" class="ctl ctl-acao" type="button">Ação</button>
+      </div>
+    </div>
+
+    <!-- Só aparece depois de tocar em Jogar, se o celular continuar em pé -->
+    <div id="tela-virar" class="virar" aria-hidden="true">
+      <div class="virar-icone">📱↻</div>
+      <h2>Vire o celular de lado</h2>
+      <p>A floresta abre assim que a tela deitar. 🌳</p>
+      <button id="btn-virar-voltar" class="btn btn-fantasma" type="button">Voltar</button>
+    </div>
+
+    <!-- Tela inicial: conta e personagem em pé, virar só ao Jogar -->
+    <div id="tela-inicio" class="painel">
+      <h1>🌳 Floresta Aberta</h1>
+      <p class="sub">Mundo aberto 3D com rio e ponte, aldeia, posto da polícia,
+        acampamento madeireiro e animais — com dia e noite de verdade.<br>
+        <strong>Quem você vai ser?</strong></p>
+      <div class="personagens" id="personagens" role="radiogroup" aria-label="Escolha seu personagem">
+        <button class="personagem selecionado" type="button" data-papel="1" role="radio" aria-checked="true">
+          <span class="pers-icone">🪓</span><strong>Madeireiro ilegal</strong>
+          <small>Derrube árvores e entregue toras no caminhão — fuja da polícia!</small>
+        </button>
+        <button class="personagem" type="button" data-papel="2" role="radio" aria-checked="false">
+          <span class="pers-icone">👮</span><strong>Polícia ambiental</strong>
+          <small>Prenda madeireiros e liberte os animais das gaiolas.</small>
+        </button>
+        <button class="personagem" type="button" data-papel="3" role="radio" aria-checked="false">
+          <span class="pers-icone">🏹</span><strong>Índio</strong>
+          <small>Plante mudas, colha açaí, cure animais e espante invasores.</small>
+        </button>
+        <button class="personagem" type="button" data-papel="4" role="radio" aria-checked="false">
+          <span class="pers-icone">🐆</span><strong>Onça-pintada</strong>
+          <small>Cace capivaras e veados, beba no rio e desvie das armadilhas.</small>
+        </button>
+      </div>
+      <p id="missao-resumo" class="missao-resumo"></p>
+      <div class="escolhas">
+        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
+        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🎮 Criar conta</button>
+        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
+      </div>
+      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+        <strong>ranking</strong> e fica salva.</p>
+      <p id="erro-3d" class="erro-3d oculto">⚠️ Não consegui carregar o motor 3D (Three.js).
+        Confira sua internet e recarregue a página — os outros jogos do
+        <a href="/">catálogo</a> funcionam sem ele.</p>
+      <div class="linha-botoes">
+        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+      </div>
+    </div>
+
+    <!-- Pausa -->
+    <div id="tela-pausa" class="painel oculto">
+      <h2>⏸️ Pausado</h2>
+      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar</button>
+      <button id="btn-qualidade" class="btn btn-fantasma" type="button">Qualidade: Automática</button>
+      <button id="btn-encerrar-pausa" class="btn btn-fantasma" type="button">🏁 Encerrar e enviar pontuação</button>
+      <button id="btn-sair-pausa" class="btn btn-fantasma" type="button">Voltar ao início</button>
+      <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+    </div>
+
+    <!-- Fim da sessão -->
+    <div id="tela-fim" class="painel oculto">
+      <h2 id="fim-titulo">🌳 Fim da exploração</h2>
+      <p class="pontos-final"><span id="fim-pontos">0</span> pontos</p>
+      <div id="fim-stats" class="stats"></div>
+      <p id="fim-detalhe" class="aviso"></p>
+      <p id="fim-ranking" class="aviso"></p>
+      <button id="btn-continuar-livre" class="btn btn-grande" type="button">Continuar explorando</button>
+      <div class="linha-botoes">
+        <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+        <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Trocar de personagem</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo</a>
+      </div>
+    </div>
+  </section>
+  <p class="rodape"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> anda · arraste o mouse pra olhar ·
+    <kbd>Shift</kbd> corre · <kbd>Espaço</kbd> pula · <kbd>E</kbd> ação · <kbd>P</kbd> pausa</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="/shared/conta.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

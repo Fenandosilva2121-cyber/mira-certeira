@@ -16,6 +16,12 @@ window.JogosDaquiConta = (() => {
   const JOGOS = {
     "mira-certeira": { nome: "Mira Certeira", icone: "🎯", extra: (w) => `onda ${w}` },
     "velocidade-maxima": { nome: "Velocidade Máxima", icone: "🏎️", extra: (w) => `P${w}` },
+    "floresta-aberta": {
+      nome: "Floresta Aberta", icone: "🌳",
+      // wave guarda o personagem: 1 madeireiro, 2 polícia, 3 índio, 4 onça
+      extra: (w) => ["", "🪓 Madeireiro", "👮 Polícia", "🏹 Índio", "🐆 Onça"][w] || "🌳 Floresta",
+      rotuloExtra: "Personagem do recorde",
+    },
   };
 
   let usuario = null;
@@ -141,6 +147,8 @@ window.JogosDaquiConta = (() => {
   function detalheHistorico(h) {
     if (h.game === "velocidade-maxima")
       return `P${h.wave} · ${h.kills} ultrapassagens · ${h.duration_sec}s`;
+    if (h.game === "floresta-aberta")
+      return `${JOGOS["floresta-aberta"].extra(h.wave)} · ${h.kills} ações · ${h.duration_sec}s`;
     return `onda ${h.wave} · ${h.kills} abates`;
   }
 
@@ -170,7 +178,7 @@ window.JogosDaquiConta = (() => {
           <div class="numeros">
             <div><small>Melhor pontuação</small><strong>${r.best ? fmt(r.best.score) : "—"}</strong></div>
             <div><small>Posição</small><strong>${r.pos ? `#${r.pos}` : "—"}</strong></div>
-            <div><small>${slug === "velocidade-maxima" ? "Melhor chegada" : "Melhor onda"}</small>
+            <div><small>${j.rotuloExtra || (slug === "velocidade-maxima" ? "Melhor chegada" : "Melhor onda")}</small>
               <strong>${r.best ? j.extra(r.best.wave) : "—"}</strong></div>
           </div></div>`;
       }).join("");

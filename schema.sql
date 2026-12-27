@@ -12,19 +12,20 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
--- game: slug do jogo no portal. wave = onda (Mira Certeira) ou posição
--- final (Velocidade Máxima); kills = abates ou ultrapassagens.
+-- game: slug do jogo no portal. wave = onda (Mira Certeira), posição
+-- final (Velocidade Máxima) ou personagem 1-4 (Floresta Aberta);
+-- kills = abates, ultrapassagens ou ações na floresta.
 CREATE TABLE IF NOT EXISTS scores (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   game         text NOT NULL DEFAULT 'mira-certeira'
-               CHECK (game IN ('mira-certeira', 'velocidade-maxima')),
+               CHECK (game IN ('mira-certeira', 'velocidade-maxima', 'floresta-aberta')),
   score        integer NOT NULL CHECK (score >= 0),
   wave         integer NOT NULL CHECK (wave >= 1),
   shots        integer NOT NULL DEFAULT 0 CHECK (shots >= 0),
   hits         integer NOT NULL DEFAULT 0 CHECK (hits >= 0 AND hits <= shots),
   headshots    integer NOT NULL DEFAULT 0 CHECK (headshots >= 0 AND headshots <= hits),
-  kills        integer NOT NULL DEFAULT 0 CHECK (kills >= 0), -- abates (tiro) ou ultrapassagens (corrida)
+  kills        integer NOT NULL DEFAULT 0 CHECK (kills >= 0), -- abates / ultrapassagens / ações
   duration_sec integer NOT NULL CHECK (duration_sec >= 0),
   created_at   timestamptz NOT NULL DEFAULT now()
 );
