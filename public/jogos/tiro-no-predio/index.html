@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tiro no Prédio — FPS online em primeira pessoa | JogosDaqui</title>
+<meta name="description" content="Jogo de tiro online em primeira pessoa dentro de um prédio de dois andares: lobby, escritórios, arquivo, mezanino e ponte. Sala pública ou código com amigos, robôs quando está sozinho, ranking no JogosDaqui.">
+<meta name="theme-color" content="#17102b">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/conta.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>🏢 Tiro no Prédio</span></div>
+  <nav class="acoes">
+    <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+    <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
+  </nav>
+</header>
+
+<main class="palco-wrap">
+  <section id="palco" class="palco" aria-label="Área do jogo">
+    <div id="tela3d"></div>
+    <div id="vinheta"></div>
+    <div id="dano-flash"></div>
+
+    <!-- HUD da partida -->
+    <div id="hud" class="hud oculto">
+      <div class="hud-esq">
+        <div class="hud-vida">
+          <small>❤️ Vida</small>
+          <div class="barra-vida"><div id="vida-nivel"></div></div>
+          <strong id="vida-num">100</strong>
+        </div>
+        <div class="hud-item"><small>Abates · Mortes</small><strong id="hud-placar">0 · 0</strong></div>
+        <div id="hud-area" class="hud-info">Lobby</div>
+      </div>
+      <div class="hud-centro">
+        <div class="hud-item hud-tempo"><small id="hud-meta">Meta: 15 abates</small><strong id="hud-tempo">5:00</strong></div>
+        <div id="lider" class="lider"></div>
+      </div>
+      <div class="hud-dir">
+        <canvas id="minimapa" width="132" height="96" aria-label="Mapa do prédio"></canvas>
+        <div class="hud-botoes">
+          <button id="btn-placar" class="btn-icone" type="button" aria-label="Placar da partida">📋</button>
+          <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+          <button id="btn-menu" class="btn-icone" type="button" aria-label="Menu">⏸️</button>
+        </div>
+      </div>
+    </div>
+    <div id="mira" class="mira oculto" aria-hidden="true"><span id="hitmarker">✕</span></div>
+    <div id="municao" class="municao oculto"><strong id="municao-num">30</strong><small>/ ∞</small><span id="recarregando" class="oculto">recarregando…</span></div>
+    <div id="killfeed" class="killfeed" aria-live="polite"></div>
+    <div id="banner" class="banner oculto" role="status"></div>
+    <div id="toast" class="toast oculto" role="status"></div>
+    <div id="dicas" class="dicas oculto" aria-hidden="true">
+      <span id="dica-joystick" class="dica dica-esq">🕹️ Joystick anda pra todo lado</span>
+      <span id="dica-olhar" class="dica dica-dir">Arraste pra mirar 👉</span>
+    </div>
+
+    <!-- Placar da partida -->
+    <div id="placar" class="placar oculto">
+      <h3>📋 Placar da partida</h3>
+      <ol id="placar-lista"></ol>
+    </div>
+
+    <!-- Controles de toque (celular) -->
+    <div id="controles" class="controles oculto">
+      <div id="zona-joystick" aria-label="Mover o personagem"></div>
+      <div id="joystick" class="joystick" aria-label="Mover">
+        <div id="joystick-bola" class="joystick-bola"></div>
+      </div>
+      <div class="botoes-acao">
+        <button id="btn-pular" class="ctl ctl-menor" type="button" aria-label="Pular">⤒</button>
+        <button id="btn-recarregar" class="ctl ctl-menor" type="button" aria-label="Recarregar">⟳</button>
+        <button id="btn-atirar" class="ctl ctl-atirar" type="button" aria-label="Atirar (segure)">🎯</button>
+      </div>
+    </div>
+
+    <!-- Só depois de entrar na partida, se o celular continuar em pé -->
+    <div id="tela-virar" class="virar" aria-hidden="true">
+      <div class="virar-icone">📱↻</div>
+      <h2>Vire o celular de lado</h2>
+      <p>O tiroteio abre assim que a tela deitar. ⚠️ A partida online
+        <strong>continua valendo</strong> enquanto isso!</p>
+      <button id="btn-virar-voltar" class="btn btn-fantasma" type="button">Sair da partida</button>
+    </div>
+
+    <!-- Tela inicial: nome, sala e conta em pé; virar só na partida -->
+    <div id="tela-inicio" class="painel">
+      <h1>🏢 Tiro no Prédio</h1>
+      <p class="sub">Tiro <strong>online em primeira pessoa</strong> dentro de um prédio de
+        <strong>dois andares</strong>: lobby, escritórios, arquivo, mezanino e ponte.
+        Joystick pra andar, arraste pra mirar, botão grande pra atirar.
+        Quem fizer <strong>15 abates</strong> primeiro vence (ou quem liderar em 5 minutos). 🎯</p>
+      <label class="campo">Seu nome no jogo
+        <input id="in-nome-jogador" type="text" maxlength="24" autocomplete="nickname"
+               placeholder="Ex.: Fernando">
+      </label>
+      <div class="salas" role="radiogroup" aria-label="Escolha a sala">
+        <button class="sala-opcao selecionado" type="button" data-sala="publica" role="radio" aria-checked="true">
+          <span class="sala-icone">🌎</span><strong>Sala pública</strong>
+          <small>Entra direto na partida com quem estiver jogando (até 12).</small>
+        </button>
+        <button class="sala-opcao" type="button" data-sala="privada" role="radio" aria-checked="false">
+          <span class="sala-icone">🔑</span><strong>Sala com amigos</strong>
+          <small>Código de 5 letras só pra sua turma.</small>
+        </button>
+      </div>
+      <div id="linha-codigo" class="linha-codigo oculto">
+        <input id="in-codigo" type="text" maxlength="5" autocomplete="off"
+               autocapitalize="characters" placeholder="CÓDIGO" aria-label="Código da sala">
+        <button id="btn-gerar-codigo" class="btn btn-fantasma" type="button">Gerar código novo</button>
+      </div>
+      <div class="escolhas">
+        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
+        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🎮 Criar conta</button>
+        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
+      </div>
+      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+        <strong>ranking</strong> e fica salva. Sozinho na sala? Robôs 🤖 entram pra partida não ficar vazia.</p>
+      <p id="erro-servidor" class="erro oculto"></p>
+      <p id="erro-3d" class="erro oculto">⚠️ Não consegui carregar o motor 3D (Three.js).
+        Confira sua internet e recarregue a página — os outros jogos do
+        <a href="/">catálogo</a> funcionam sem ele.</p>
+      <div class="linha-botoes">
+        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+      </div>
+    </div>
+
+    <!-- Menu durante a partida (o online não pausa) -->
+    <div id="tela-menu" class="painel oculto">
+      <h2>⏸️ Menu</h2>
+      <p class="sub">⚠️ No online a partida <strong>não pausa</strong> — os outros continuam atirando!</p>
+      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar jogando</button>
+      <button id="btn-qualidade" class="btn btn-fantasma" type="button">Qualidade: Automática</button>
+      <button id="btn-abandonar" class="btn btn-fantasma" type="button">Abandonar a partida</button>
+      <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+    </div>
+
+    <!-- Pódio / fim da partida -->
+    <div id="tela-fim" class="painel oculto">
+      <h2 id="fim-titulo">🏁 Fim da partida</h2>
+      <ol id="podio" class="podio"></ol>
+      <p id="fim-pontos" class="pontos-final"></p>
+      <p id="fim-ranking" class="aviso"></p>
+      <p id="fim-proxima" class="aviso"></p>
+      <div class="escolhas">
+        <button id="btn-denovo" class="btn btn-grande" type="button">🔁 Jogar de novo</button>
+        <div class="linha-botoes">
+          <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+          <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Trocar de sala</button>
+          <a class="btn btn-fantasma" href="/">🎮 Catálogo</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <p class="rodape"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> anda · mouse mira · clique atira ·
+    <kbd>R</kbd> recarrega · <kbd>Espaço</kbd> pula · <kbd>Shift</kbd> corre · <kbd>Tab</kbd> placar · <kbd>P</kbd> menu</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="/shared/conta.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

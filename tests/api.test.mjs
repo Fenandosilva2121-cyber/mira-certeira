@@ -339,3 +339,170 @@ test("sala: solo larga contra o relógio e sala lota em 20", () => {
   for (let i = 0; i < 20; i++) assert.ok(cheia.entrar(`j${i}`, `J${i}`, t0).ok);
   assert.equal(cheia.entrar("extra", "Extra", t0).erro, "lotada");
 });
+
+// ---------- Tiro no Prédio ----------
+import { pontosTiro } from "../functions/_lib.js";
+import {
+  CAIXAS, NASCIMENTOS, NOS, ARESTAS, alturaChao, posicaoLivre, raioPredio,
+} from "../worker-tiro/src/predio.js";
+import { LogicaSalaTiro } from "../worker-tiro/src/sala.js";
+
+test("fórmula do tiro: abates + headshots + vitória + sobrevivência", () => {
+  // 15 abates, 6 headshots, 4 mortes, venceu de 6: 4500+300+1000+150
+  assert.equal(pontosTiro({ kills: 15, headshots: 6, deaths: 4, position: 1, players: 6 }), 5950);
+  // Sem abate e muitas mortes: só o piso da sobrevivência
+  assert.equal(pontosTiro({ kills: 0, headshots: 0, deaths: 12, position: 5, players: 6 }), 0);
+  // Headshot tem teto de 2 por abate
+  assert.equal(pontosTiro({ kills: 2, headshots: 9, deaths: 0, position: 2, players: 6 }), 600 + 200 + 250);
+  // Vencer sozinho não paga bônus de vitória
+  assert.equal(pontosTiro({ kills: 3, headshots: 0, deaths: 1, position: 1, players: 1 }), 900 + 225);
+});
+
+const tiroOk = {
+  game: "tiro-no-predio", score: 5950, kills: 15, headshots: 6, deaths: 4,
+  position: 1, players: 6, shots: 90, hits: 52, durationSec: 240,
+};
+
+test("pontuação do tiro coerente passa e mapeia pras colunas", () => {
+  assert.equal(validarJogo("tiro-no-predio").game, "tiro-no-predio");
+  const v = validarPontuacao(tiroOk).valor;
+  assert.equal(v.game, "tiro-no-predio");
+  assert.equal(v.wave, 1);        // colocação
+  assert.equal(v.kills, 15);
+  assert.equal(v.headshots, 6);
+  assert.ok(v.hits <= v.shots);   // respeita o CHECK do banco
+});
+
+test("pontuação do tiro incoerente é rejeitada", () => {
+  const casos = [
+    { ...tiroOk, score: 5951 },                       // fora da fórmula
+    { ...tiroOk, kills: 16, score: 6250 },            // acima da meta
+    { ...tiroOk, position: 7 },                       // colocação além dos jogadores
+    { ...tiroOk, players: 13 },                       // sala comporta no máximo 12
+    { ...tiroOk, hits: 91 },                          // acertos acima dos tiros
+    { ...tiroOk, headshots: 53 },                     // headshots acima dos acertos
+    { ...tiroOk, kills: 15, hits: 10, headshots: 6 }, // abates acima dos acertos
+    { ...tiroOk, durationSec: 30 },                   // 15 abates em 30s não dá
+    { ...tiroOk, durationSec: 400 },                  // partida tem no máximo 5min + folga
+    { game: "tiro-no-predio" },
+  ];
+  for (const c of casos) assert.ok(validarPontuacao(c).erro, JSON.stringify(c));
+});
+
+test("prédio: nascimentos livres, mapa conectado e escadas sobem", () => {
+  for (const s of NASCIMENTOS)
+    assert.ok(posicaoLivre(s.x, s.z, s.y), `nascimento livre ${JSON.stringify(s)}`);
+  for (const n of NOS)
+    assert.ok(posicaoLivre(n.x, n.z, n.y), `nó livre ${n.i}`);
+  // Todos os nós dos robôs alcançáveis a partir do primeiro
+  const vistos = new Set([0]);
+  const fila = [0];
+  while (fila.length) {
+    const atual = fila.pop();
+    for (const viz of ARESTAS[atual])
+      if (!vistos.has(viz)) { vistos.add(viz); fila.push(viz); }
+  }
+  assert.equal(vistos.size, NOS.length);
+  // Chão: lobby 0, mezanino 3.4, meio da escada no meio do caminho
+  assert.equal(alturaChao(0, 6, 0), 0);
+  assert.equal(alturaChao(-8, 6, 3.4), 3.4);
+  const meioEscada = alturaChao(-4.9, 3.5, 1.7);
+  assert.ok(meioEscada > 1.4 && meioEscada < 2.2, `escada ${meioEscada}`);
+  assert.equal(alturaChao(0, 10.6, 3.4), 3.4);       // ponte
+  assert.equal(alturaChao(0, 6, 3.4), 0);            // vão do lobby cai pro térreo
+  // Tiro do lobby pro norte bate no núcleo dos elevadores
+  const hit = raioPredio(0, 1.62, 10, 0, 0, -1, 80);
+  assert.equal(hit.caixa.tipo, "elevador");
+  // Cliente e servidor usam exatamente o mesmo mapa
+  const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/predio.js", import.meta.url), "utf8");
+  const servidor = readFileSync(new URL("../worker-tiro/src/predio.js", import.meta.url), "utf8");
+  assert.equal(cliente, servidor);
+  assert.ok(CAIXAS.length > 200);
+});
+
+function salaTiroDeTeste(opcoes = {}) {
+  const mensagens = [];
+  let seed = 7;
+  const sala = new LogicaSalaTiro({
+    enviar: (destino, msg) => mensagens.push({ destino, msg }),
+    aleatorio: () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 31; },
+    ...opcoes,
+  });
+  return { sala, mensagens };
+}
+
+test("sala de tiro: robôs completam, tiro acerta, mata e renasce", () => {
+  const { sala, mensagens } = salaTiroDeTeste({ metaAbates: 2 });
+  const t0 = 3_000_000;
+  assert.ok(sala.entrar("a", "Fernando", t0).ok);
+  // Sozinho: robôs marcados entram pra partida não ficar vazia
+  const robos = [...sala.jogadores.values()].filter((j) => j.robo);
+  assert.equal(robos.length, 5);
+  assert.ok(robos.every((r) => r.nome.includes("🤖")));
+  assert.ok(sala.entrar("b", "Amigo", t0).ok);
+  assert.equal([...sala.jogadores.values()].filter((j) => j.robo).length, 4);
+
+  const a = sala.jogadores.get("a"), b = sala.jogadores.get("b");
+  Object.assign(a, { x: 0, z: 6, y: 0, protegidoAte: 0, ultimoMovEm: t0 });
+  Object.assign(b, { x: 0, z: 2, y: 0, protegidoAte: 0 });
+  // Três tiros no corpo derrubam (34 de dano cada)
+  let agora = t0 + 100;
+  for (let i = 0; i < 3; i++) {
+    const ev = sala.atirar("a", Math.PI, -0.09, agora);
+    assert.equal(ev.acertou, "b");
+    agora += 200;
+  }
+  assert.equal(b.vivo, false);
+  assert.equal(a.abates, 1);
+  assert.equal(b.mortes, 1);
+  assert.ok(mensagens.some((m) => m.msg.tipo === "morte" && m.msg.id === "b"));
+  assert.ok(mensagens.some((m) => m.destino === "b" && m.msg.tipo === "dano"));
+
+  // Cadência: tiro colado no anterior é recusado pelo servidor
+  assert.equal(sala.atirar("a", Math.PI, 0, agora - 190), null);
+
+  // Renasce depois de 3s, com vida cheia e escudo
+  sala.tick(agora + 3100);
+  assert.equal(b.vivo, true);
+  assert.equal(b.hp, 100);
+  assert.ok(b.protegidoAte > agora + 3100);
+
+  // Parede bloqueia: b atrás do núcleo dos elevadores não é atingido
+  Object.assign(b, { x: 0, z: -4.1, y: 0, protegidoAte: 0 });
+  const evParede = sala.atirar("a", Math.PI, -0.05, agora + 3400);
+  assert.equal(evParede.acertou, null);
+  assert.ok(evParede.destino.z > -1);
+
+  // Teleporte é recusado e o servidor devolve a posição válida
+  sala.mover("a", 17, 11, 0, 0, 0, agora + 9000);
+  assert.equal(a.x, 0);
+  assert.ok(mensagens.some((m) => m.destino === "a" && m.msg.tipo === "correcao"));
+});
+
+test("sala de tiro: meta de abates encerra, pódio e jogar de novo", () => {
+  const { sala } = salaTiroDeTeste({ metaAbates: 1 });
+  const t0 = 4_000_000;
+  sala.entrar("a", "Fernando", t0);
+  sala.entrar("b", "Amigo", t0);
+  const a = sala.jogadores.get("a"), b = sala.jogadores.get("b");
+  Object.assign(a, { x: 0, z: 6, y: 0, protegidoAte: 0 });
+  Object.assign(b, { x: 0, z: 2, y: 0, protegidoAte: 0, hp: 30 });
+  sala.atirar("a", Math.PI, -0.09, t0 + 100);
+  assert.equal(sala.fase, "fim");
+  assert.equal(sala.resultados[0].id, "a");
+  assert.equal(sala.resultados[0].colocacao, 1);
+  assert.ok(sala.resultados[0].jogadores >= 2);
+  // Todos votam em jogar de novo: nova partida em 3s
+  sala.jogarDeNovo("a", t0 + 1000);
+  sala.jogarDeNovo("b", t0 + 1000);
+  sala.tick(t0 + 4100);
+  assert.equal(sala.fase, "jogando");
+  assert.equal(a.abates, 0);
+  assert.equal(a.vivo, true);
+
+  // Sala lota em 12 humanos
+  const { sala: cheia } = salaTiroDeTeste();
+  for (let i = 0; i < 12; i++) assert.ok(cheia.entrar(`j${i}`, `J${i}`, t0).ok);
+  assert.equal(cheia.entrar("extra", "Extra", t0).erro, "lotada");
+  assert.equal([...cheia.jogadores.values()].filter((j) => j.robo).length, 0);
+});

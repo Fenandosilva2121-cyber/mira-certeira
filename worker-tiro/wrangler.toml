@@ -1,0 +1,18 @@
+# Servidor de sala do Tiro no Prédio (JogosDaqui).
+# Publicação: integração Git da Cloudflare Workers com
+#   root directory: worker-tiro
+#   build/deploy command: npx wrangler deploy
+# Plano grátis, sem cartão: Durable Objects SQLite-backed + WebSocket
+# Hibernation. Nenhum segredo é necessário neste Worker.
+# Worker separado do Labirinto Online (jogosdaqui-labirinto).
+name = "jogosdaqui-tiro"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "SalaTiro"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SalaTiro"]

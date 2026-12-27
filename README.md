@@ -5,8 +5,9 @@ Portal de jogos estilo loja: **vários jogos num link só**, com **conta
 conta; quem faz login envia a pontuação pro ranking daquele jogo.
 
 Stack grátis, sem cartão: **Cloudflare Pages** (hospedagem + API em Pages
-Functions) + **Neon** (banco Postgres) + **Cloudflare Worker com Durable
-Object** (servidor de sala multiplayer do Labirinto Online).
+Functions) + **Neon** (banco Postgres) + **Cloudflare Workers com Durable
+Object** (servidores de sala multiplayer do Labirinto Online e do Tiro
+no Prédio, um Worker separado pra cada jogo).
 
 ## Jogos
 
@@ -16,9 +17,10 @@ Object** (servidor de sala multiplayer do Labirinto Online).
 | 🏎️ Velocidade Máxima (corrida pseudo-3D) | `/jogos/velocidade-maxima/` | `velocidade-maxima` |
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
 | 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
+| 🏢 Tiro no Prédio (FPS online) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
 
 O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
-e cards com capa desenhada em SVG. Nos quatro jogos o fluxo é o mesmo: entrada em pé
+e cards com capa desenhada em SVG. Nos cinco jogos o fluxo é o mesmo: entrada em pé
 com **Jogar sem conta / Criar conta / Entrar**, e o pedido pra virar o
 celular de lado só aparece depois de tocar em Jogar.
 
@@ -60,6 +62,31 @@ abaixo de 150s (teto 1200). Mapeamento nas colunas de `scores`:
 `wave` = colocação, `shots` = jogadores na corrida, `hits` = 1 (chegou),
 `headshots` = 1 se venceu com adversários, `kills` = jogadores vencidos.
 
+**Tiro no Prédio** é o FPS online em primeira pessoa: prédio de dois
+andares (lobby com recepção e vão aberto, escritórios, sala de reunião
+de vidro, arquivo com estantes, copa, núcleo de elevadores, duas
+escadas largas, mezanino com guarda-corpo de vidro e ponte sobre o
+lobby), gráficos caprichados com texturas procedurais, iluminação
+quente, sombras suaves e qualidade adaptativa automática (Alta/Baixa no
+menu). Sala pública (até 12) ou código de 5 letras, partida mata-mata:
+primeiro a **15 abates** ou quem liderar em **5 minutos**; morte e
+renascimento em 3s com escudo de nascimento, placar ao vivo, pódio e
+jogar de novo. Sozinho ou com pouca gente, robôs 🤖 marcados completam
+até 6 combatentes e saem conforme humanos entram. Controles: joystick
+esquerdo anda em todas as direções (frente, ré e strafe) sem virar a
+câmera, arrastar à direita mira, botão grande de atirar (segurar),
+recarregar e pular; no PC, WASD + mouse (clique atira), R, Espaço,
+Shift corre, Tab placar. Só a arma aparece em primeira pessoa, sem mão.
+O servidor de sala é a autoridade do combate: valida velocidade e
+colisão do movimento, cadência e munição, e traça cada tiro contra o
+mesmo mapa do cliente (`predio.js`, cópia idêntica nos dois lados).
+
+**Pontos do Tiro no Prédio** (recalculados no servidor do portal):
+300 por abate + 50 por headshot (teto de 2 por abate) + 1000 por vencer
+com adversários + 25 por vida guardada (10 − mortes, piso 0). Teto
+8250. Mapeamento nas colunas de `scores`: `wave` = colocação,
+`shots`/`hits`/`headshots`/`kills` = tiros/acertos/headshots/abates.
+
 **Pontos da corrida** (recalculados e validados no servidor):
 base pela posição final (P1=5000, P2=4200, P3=3600, P4=3000, P5=2500,
 P6=2000, P7=1500, P8=1000) + 10 pontos por segundo abaixo de 180s
@@ -88,6 +115,9 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
   Durable Object SQLite-backed, WebSocket Hibernation): `src/index.js`
   (transporte/rotas), `src/sala.js` (lógica da sala, testável em Node),
   `src/labirinto.js` (geração determinística, cópia idêntica à do cliente)
+- `worker-tiro/` — servidor de sala do Tiro no Prédio (mesmo padrão,
+  Worker separado): `src/sala.js` (combate autoritativo + robôs) e
+  `src/predio.js` (mapa do prédio, cópia idêntica à do cliente)
 - `public/shared/conta.js` + `conta.css` — conta única, modais de
   login/cadastro e ranking por jogo, compartilhados por todas as páginas
 - `public/manifest.webmanifest`, `sw.js`, `icons/` — PWA do portal
@@ -99,6 +129,7 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
 - `migration-jogosdaqui.sql` — migração idempotente pro banco que já existe
 - `migration-floresta-aberta.sql` — idem, libera o slug `floresta-aberta`
 - `migration-labirinto-online.sql` — idem, libera o slug `labirinto-online`
+- `migration-tiro-no-predio.sql` — idem, libera o slug `tiro-no-predio`
 - `tests/` — testes do que roda sem banco (`npm test`)
 
 ## API
@@ -143,7 +174,8 @@ com build `npm install` e output `public`:
      ultrapassagens). É idempotente e não apaga nada.
    - Banco **do portal já no ar**: antes de publicar um jogo novo, rode a
      migração dele (`migration-floresta-aberta.sql`,
-     `migration-labirinto-online.sql`) — ela recria a constraint
+     `migration-labirinto-online.sql`, `migration-tiro-no-predio.sql`) —
+     ela recria a constraint
      `scores_game_check` incluindo o slug novo. Idempotente, não apaga
      nada. **Ordem importa:** migração primeiro, deploy do código depois.
      (Se o código subir antes, o jogo fica jogável e o ranking dele mostra
@@ -159,6 +191,18 @@ com build `npm install` e output `public`:
 
 Nenhum valor secreto fica no código nem neste README — só nas variáveis da
 Cloudflare (e no `.dev.vars` local, fora do Git).
+
+### Publicar o servidor de sala do Tiro no Prédio
+
+Mesmo padrão do Labirinto, em Worker **separado** (um jogo não derruba o
+outro): na Cloudflare, crie um **Worker ligado a este repositório** com
+**root directory `worker-tiro`** e comando de deploy
+**`npx wrangler deploy`**. O `worker-tiro/wrangler.toml` já traz nome
+(`jogosdaqui-tiro`), binding `SALAS` e a migração `new_sqlite_classes`.
+A URL publicada segue o subdomínio da conta
+(`https://jogosdaqui-tiro.<subdomínio>.workers.dev`), já preenchida na
+constante **`SERVIDOR`** de `public/jogos/tiro-no-predio/game.js`.
+Teste `GET /saude` (responde `{"ok":true}`) e entre numa sala pública.
 
 ### Publicar o servidor de sala (Labirinto Online)
 

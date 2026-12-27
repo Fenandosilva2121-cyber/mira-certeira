@@ -1,0 +1,1 @@
+{"description":"Servidor de sala multiplayer do Tiro no Prédio (JogosDaqui): Cloudflare Worker + Durable Object SQLite-backed, plano grátis.","devDependencies":{"wrangler":"^4.0.0"},"name":"jogosdaqui-tiro","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev"},"type":"module"}

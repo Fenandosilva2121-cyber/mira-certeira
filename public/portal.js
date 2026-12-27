@@ -10,7 +10,7 @@ function filtrar() {
   const termo = normalizar(document.getElementById("busca").value.trim());
   let visiveis = 0;
   document.querySelectorAll(".card").forEach((card) => {
-    const okCategoria = categoria === "todos" || card.dataset.categoria === categoria;
+    const okCategoria = categoria === "todos" || card.dataset.categoria.split(" ").includes(categoria);
     const okBusca = !termo || normalizar(card.dataset.busca).includes(termo);
     const mostrar = okCategoria && okBusca;
     card.classList.toggle("oculto", !mostrar);

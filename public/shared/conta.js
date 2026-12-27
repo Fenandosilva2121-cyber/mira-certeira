@@ -27,6 +27,11 @@ window.JogosDaquiConta = (() => {
       extra: (w) => `${w}º lugar`,
       rotuloExtra: "Melhor chegada",
     },
+    "tiro-no-predio": {
+      nome: "Tiro no Prédio", icone: "🏢",
+      extra: (w) => `${w}º lugar`,
+      rotuloExtra: "Melhor partida",
+    },
   };
 
   let usuario = null;
@@ -156,6 +161,8 @@ window.JogosDaquiConta = (() => {
       return `${JOGOS["floresta-aberta"].extra(h.wave)} · ${h.kills} ações · ${h.duration_sec}s`;
     if (h.game === "labirinto-online")
       return `${h.wave}º de ${h.shots} jogadores · ${h.duration_sec}s`;
+    if (h.game === "tiro-no-predio")
+      return `${h.wave}º lugar · ${h.kills} abates · ${h.duration_sec}s`;
     return `onda ${h.wave} · ${h.kills} abates`;
   }
 

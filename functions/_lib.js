@@ -52,7 +52,7 @@ export function validarLogin({ email, password } = {}) {
 
 // ---------- Jogos do portal JogosDaqui ----------
 // Conta única, ranking por jogo. A whitelist é a fonte da verdade dos slugs.
-export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta", "labirinto-online"];
+export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta", "labirinto-online", "tiro-no-predio"];
 export const JOGO_PADRAO = "mira-certeira"; // compatível com o que já está no ar
 
 export function validarJogo(game) {
@@ -204,6 +204,45 @@ function validarPontuacaoLabirinto(p) {
   } };
 }
 
+
+// Fórmula de pontos do Tiro no Prédio (FPS online, meta de 15 abates ou
+// 5 minutos), recalculada no servidor a partir do placar da partida:
+//   300 por abate + 50 por headshot (teto de 2 por abate)
+// + 1000 de bônus por vencer a partida com adversários
+// + 25 por "vida guardada" (10 menos as mortes, piso 0).
+// Teto: 15*300 + 30*50 + 1000 + 250 = 8250.
+export function pontosTiro({ kills, headshots, deaths, position, players } = {}) {
+  return kills * 300
+    + Math.min(headshots, kills * 2) * 50
+    + (position === 1 && players > 1 ? 1000 : 0)
+    + Math.max(0, 10 - deaths) * 25;
+}
+
+function validarPontuacaoTiro(p) {
+  const { score, kills, headshots, deaths, position, players, shots, hits, durationSec } = p;
+  for (const [campo, valor] of Object.entries(
+    { score, kills, headshots, deaths, position, players, shots, hits, durationSec }))
+    if (!Number.isInteger(valor) || valor < 0) return { erro: `Campo inválido: ${campo}.` };
+  if (players < 1 || players > 12) return { erro: "Número de jogadores inválido." };
+  if (position < 1 || position > players) return { erro: "Colocação inválida." };
+  if (durationSec < 20 || durationSec > 360) return { erro: "Tempo de partida inválido." };
+  if (kills > 15) return { erro: "Abates acima da meta da partida." };
+  if (deaths > 60) return { erro: "Mortes demais para uma partida." };
+  if (hits > shots) return { erro: "Acertos não podem passar dos tiros." };
+  if (headshots > hits) return { erro: "Headshots não podem passar dos acertos." };
+  if (kills > hits) return { erro: "Abates não podem passar dos acertos." };
+  if (shots > durationSec * 8 + 30) return { erro: "Tiros demais para a duração da partida." };
+  if (kills > Math.max(3, Math.floor(durationSec / 4)))
+    return { erro: "Abates rápidos demais para a duração da partida." };
+  const esperado = pontosTiro({ kills, headshots, deaths, position, players });
+  if (score !== esperado) return { erro: "Pontuação incompatível com o placar da partida." };
+  // Mapeamento pras colunas existentes: wave = colocação.
+  return { valor: {
+    game: "tiro-no-predio", score, wave: position, shots, hits,
+    headshots, kills, durationSec,
+  } };
+}
+
 // Anti-abuso razoável: os números da partida precisam ser coerentes entre si.
 // Regras do Mira Certeira: onda = 1 + floor(abates/8); maior prêmio
 // por abate é o dourado (500) com headshot (+50%) e combo até x5 = 3.750.
@@ -213,6 +252,7 @@ export function validarPontuacao(p = {}) {
   if (jogo.game === "velocidade-maxima") return validarPontuacaoCorrida(p);
   if (jogo.game === "floresta-aberta") return validarPontuacaoFloresta(p);
   if (jogo.game === "labirinto-online") return validarPontuacaoLabirinto(p);
+  if (jogo.game === "tiro-no-predio") return validarPontuacaoTiro(p);
   const campos = ["score", "wave", "shots", "hits", "headshots", "kills", "durationSec"];
   const v = {};
   for (const c of campos) {

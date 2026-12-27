@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JogosDaqui — sua loja de jogos</title>
-<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
+<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online, Tiro no Prédio e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -245,6 +245,79 @@
         <div class="card-acoes">
           <a class="btn btn-jogar" href="/jogos/labirinto-online/">▶ Jogar</a>
           <button class="btn btn-fantasma" type="button" data-ranking-jogo="labirinto-online">🏆 Ranking</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" data-categoria="tiro online" data-busca="tiro no predio fps primeira pessoa online multiplayer edificio lobby escritorio mezanino amigos sala codigo">
+      <div class="capa capa-predio" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuPredio" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0d1b3e"/><stop offset=".65" stop-color="#24365e"/>
+              <stop offset="1" stop-color="#3a2a5e"/>
+            </linearGradient>
+            <linearGradient id="vidroPredio" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2b4a7a"/><stop offset="1" stop-color="#16295c"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuPredio)"/>
+          <circle cx="348" cy="36" r="17" fill="#f4f1de"/>
+          <circle cx="341" cy="31" r="14" fill="#24365e" opacity=".55"/>
+          <g fill="#ffffff" opacity=".8">
+            <circle cx="42" cy="28" r="2"/><circle cx="120" cy="18" r="1.7"/>
+            <circle cx="238" cy="30" r="2"/><circle cx="300" cy="16" r="1.6"/>
+          </g>
+          <g fill="#101a33">
+            <rect x="8" y="96" width="52" height="129"/><rect x="338" y="82" width="54" height="143"/>
+          </g>
+          <g fill="#ffd166" opacity=".85">
+            <rect x="18" y="112" width="8" height="10"/><rect x="36" y="132" width="8" height="10"/>
+            <rect x="18" y="156" width="8" height="10"/><rect x="350" y="104" width="8" height="10"/>
+            <rect x="368" y="128" width="8" height="10"/><rect x="350" y="158" width="8" height="10"/>
+          </g>
+          <!-- Prédio principal -->
+          <rect x="92" y="30" width="216" height="195" fill="url(#vidroPredio)"/>
+          <rect x="92" y="30" width="216" height="10" fill="#ffb02e"/>
+          <g stroke="#0d1b3e" stroke-width="5">
+            <path d="M146 40 V225 M200 40 V225 M254 40 V225 M92 92 H308 M92 146 H308"/>
+          </g>
+          <g fill="#ffe9a0">
+            <rect x="104" y="52" width="30" height="28"/><rect x="212" y="52" width="30" height="28"/>
+            <rect x="158" y="104" width="30" height="28"/><rect x="266" y="104" width="30" height="28"/>
+            <rect x="104" y="158" width="30" height="28"/><rect x="212" y="158" width="30" height="28"/>
+          </g>
+          <g fill="#7df3ff" opacity=".8">
+            <rect x="158" y="52" width="30" height="28"/><rect x="104" y="104" width="30" height="28"/>
+            <rect x="266" y="158" width="30" height="28"/>
+          </g>
+          <!-- Jogadores em dois andares -->
+          <g>
+            <circle cx="173" cy="116" r="7" fill="#ffd9b3"/>
+            <path d="M165 124 q8-6 16 0 l2 14 h-20 Z" fill="#e5484d"/>
+            <rect x="180" y="122" width="20" height="5" rx="2" fill="#23232e"/>
+            <circle cx="227" cy="170" r="7" fill="#c98d64"/>
+            <path d="M219 178 q8-6 16 0 l2 14 h-20 Z" fill="#2f7fd0"/>
+            <rect x="204" y="176" width="20" height="5" rx="2" fill="#23232e"/>
+          </g>
+          <path d="M202 124 L222 176" stroke="#ffd166" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
+          <g fill="none" stroke="#ffffff" stroke-width="4">
+            <circle cx="200" cy="66" r="24"/>
+          </g>
+          <circle cx="200" cy="66" r="4.5" fill="#e5484d"/>
+          <path d="M200 30 v16 M200 86 v16 M164 66 h16 M220 66 h16" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <span class="selo">🏢 Tiro online</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Tiro no Prédio</h2>
+        <p>Tiro <strong>online em primeira pessoa</strong> num prédio de dois andares:
+          lobby, escritórios, arquivo e mezanino. <strong>15 abates</strong> vencem —
+          sozinho, robôs 🤖 entram na partida.</p>
+        <ul class="card-meta"><li>👥 Até 12 jogadores</li><li>🔑 Sala por código</li><li>🏆 Ranking global</li></ul>
+        <div class="card-acoes">
+          <a class="btn btn-jogar" href="/jogos/tiro-no-predio/">▶ Jogar</a>
+          <button class="btn btn-fantasma" type="button" data-ranking-jogo="tiro-no-predio">🏆 Ranking</button>
         </div>
       </div>
     </article>
