@@ -1,13 +1,14 @@
-// Service worker do portal JogosDaqui: guarda o catálogo e os jogos pra
-// abrir rápido/instalar. A API (/api/) nunca é cacheada — conta e ranking
-// sempre vêm do servidor. O WebSocket do Labirinto Online também não passa
-// por aqui (service worker só intercepta HTTP). A biblioteca Three.js
-// (CDN, Floresta Aberta e Labirinto Online) entra no cache em runtime na
-// primeira visita com rede.
-const CACHE = "jogosdaqui-v8";
+// Service worker do portal JogosDaqui (PWA): guarda o catálogo e os jogos
+// pra abrir rápido e instalar como aplicativo. Network-first: com rede,
+// sempre busca a versão nova (atualização chega ao recarregar); o cache
+// é só reserva offline. A API (/api/) nunca é cacheada — conta e ranking
+// sempre vêm do servidor. WebSocket (salas online) não passa por aqui
+// (service worker só intercepta HTTP). A biblioteca Three.js (CDN) entra
+// no cache em runtime na primeira visita com rede.
+const CACHE = "jogosdaqui-v9";
 const ARQUIVOS = [
   "/", "/index.html", "/portal.css", "/portal.js",
-  "/shared/conta.css", "/shared/conta.js",
+  "/shared/conta.css", "/shared/conta.js", "/shared/instalar.js",
   "/jogos/mira-certeira/", "/jogos/mira-certeira/index.html",
   "/jogos/mira-certeira/styles.css", "/jogos/mira-certeira/game.js",
   "/jogos/mira-certeira/icons/icon-192.png", "/jogos/mira-certeira/icons/icon-512.png",
@@ -20,7 +21,7 @@ const ARQUIVOS = [
   "/jogos/labirinto-online/labirinto.js", "/jogos/labirinto-online/movimento.js",
   "/jogos/tiro-no-predio/", "/jogos/tiro-no-predio/index.html",
   "/jogos/tiro-no-predio/styles.css", "/jogos/tiro-no-predio/game.js",
-  "/jogos/tiro-no-predio/predio.js",
+  "/jogos/tiro-no-predio/predio.js", "/jogos/tiro-no-predio/favela.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
 ];
 

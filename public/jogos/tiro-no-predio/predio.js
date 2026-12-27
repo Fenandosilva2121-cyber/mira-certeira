@@ -5,11 +5,14 @@
 // com mezanino/balcão de vidro sobre o lobby e ponte no fundo.
 // Tudo que colide e bloqueia tiro é uma CAIXA (AABB): {x,z,w,d,y0,y1,tipo}.
 
+export const CENARIO = "predio";
 export const ANDAR_Y = 3.4;
 export const OLHO = 1.62;        // altura dos olhos acima dos pés
 export const RAIO = 0.34;        // raio do corpo do jogador
 export const LIMITE_X = 17.65;
 export const LIMITE_Z = 11.65;
+export const LIMITES = { x1: -18, x2: 18, z1: -12, z2: 12 };
+export const ALTURA_MAXIMA = 7.6;
 
 const CAIXAS = [];
 function caixa(x, z, w, d, y0, y1, tipo) {
@@ -301,6 +304,8 @@ export function raioPredio(ox, oy, oz, dx, dy, dz, maxDist = 80) {
     x: ox + dx * melhorT, y: oy + dy * melhorT, z: oz + dz * melhorT,
   };
 }
+
+export const raioMapa = raioPredio;
 
 // Linha de visão livre entre dois pontos (robôs e dicas de mapa)?
 export function visaoLivre(ax, ay, az, bx, by, bz) {

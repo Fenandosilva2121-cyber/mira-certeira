@@ -3,15 +3,31 @@
 // exercitam esta classe com sockets falsos. Tempos em ms (Date.now()).
 //
 // O servidor é a autoridade do combate: valida cadência e munição,
-// traça o raio do tiro contra o prédio (predio.js, mesmo mapa do
+// traça o raio do tiro contra o mapa do cenário (predio.js ou
+// favela.js, mesmo mapa do
 // cliente) e contra os jogadores, e decide dano, morte e renascimento.
 // Robôs 🤖 completam a sala quando há poucos humanos e saem conforme
 // gente de verdade entra.
 
-import {
-  NASCIMENTOS, NOS, OLHO, alturaChao, posicaoLivre, moverComColisao,
-  raioPredio, visaoLivre, direcaoOlhar, noMaisPerto, caminhoNos,
-} from "./predio.js";
+import * as Predio from "./predio.js";
+import * as Favela from "./favela.js";
+
+export const MAPAS = { predio: Predio, favela: Favela };
+export const OLHO = Predio.OLHO;
+export const cenarioValido = (c) => (c === "favela" ? "favela" : "predio");
+
+// Qual cenário uma sala usa: pública do prédio mantém os nomes antigos
+// (publica, publica-2…) pra cliente em cache não quebrar; pública da
+// favela é publica-favela(-2…). Sala com código nasce no cenário de quem
+// criou (query ?cenario=) e quem entra depois cai no mesmo cenário —
+// o servidor decide e informa no bem-vindo/estado.
+export function resolverCenarioSala(nomeSala, cenarioPedido, ocupada, cenarioAtual) {
+  const nome = String(nomeSala || "");
+  if (nome === "publica-favela" || nome.startsWith("publica-favela-")) return "favela";
+  if (nome === "publica" || nome.startsWith("publica-")) return "predio";
+  if (ocupada) return cenarioValido(cenarioAtual);
+  return cenarioValido(cenarioPedido);
+}
 
 export const MAX_JOGADORES = 12;        // humanos por sala
 export const META_ABATES = 15;          // primeiro a 15 abates vence
@@ -37,7 +53,8 @@ const NOMES_ROBOS = ["🤖 Robô Zé", "🤖 Robô Bia", "🤖 Robô Rafa", "�
 const dist2d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class LogicaSalaTiro {
-  constructor({ enviar, aleatorio, metaAbates, duracaoMs } = {}) {
+  constructor({ enviar, aleatorio, metaAbates, duracaoMs, cenario } = {}) {
+    this.cenario = cenarioValido(cenario);
     this.enviar = enviar || (() => {});
     this.aleatorio = aleatorio || Math.random;
     this.metaAbates = metaAbates || META_ABATES;
@@ -54,12 +71,31 @@ export class LogicaSalaTiro {
     this.contadorRobo = 0;
   }
 
+  get mapa() { return MAPAS[this.cenario]; }
+
+  // Troca o cenário só com a sala vazia (código reaproveitado depois que
+  // todo mundo saiu nasce de novo no cenário de quem criar).
+  definirCenario(cenario) {
+    if (this.humanos().length) return this.cenario;
+    const novo = cenarioValido(cenario);
+    if (novo !== this.cenario) {
+      this.cenario = novo;
+      this.jogadores.clear();
+      this.fase = "jogando";
+      this.partidaInicio = null;
+      this.resultados = [];
+      this.votosDenovo.clear();
+    }
+    return this.cenario;
+  }
+
   transmitir(msg) { this.enviar("*", msg); }
   humanos() { return [...this.jogadores.values()].filter((j) => !j.robo); }
 
   estado() {
     return {
       tipo: "estado",
+      cenario: this.cenario,
       fase: this.fase,
       meta: this.metaAbates,
       partidaInicio: this.partidaInicio,
@@ -155,14 +191,14 @@ export class LogicaSalaTiro {
   nascer(j, agora) {
     // Nasce longe dos inimigos vivos (entre os 4 pontos mais seguros).
     const inimigos = [...this.jogadores.values()].filter((o) => o !== j && o.vivo);
-    const pontos = NASCIMENTOS.map((p) => ({
+    const pontos = this.mapa.NASCIMENTOS.map((p) => ({
       p, seguranca: inimigos.length
         ? Math.min(...inimigos.map((o) => Math.hypot(o.x - p.x, o.z - p.z) + Math.abs(o.y - p.y) * 2))
         : 99,
     })).sort((a, b) => b.seguranca - a.seguranca);
     const escolha = pontos[Math.floor(this.aleatorio() * Math.min(4, pontos.length))].p;
     j.x = escolha.x; j.z = escolha.z; j.y = escolha.y;
-    j.yaw = Math.atan2(-escolha.x, -escolha.z); // olhando pro centro do prédio
+    j.yaw = Math.atan2(-escolha.x, -escolha.z); // olhando pro centro do mapa
     j.pitch = 0;
     j.hp = VIDA_MAX;
     j.vivo = true;
@@ -228,8 +264,8 @@ export class LogicaSalaTiro {
     const valido =
       dist <= 8.2 * dt + 0.7 &&                    // velocidade máxima (corrida + folga)
       Math.abs(y - j.y) <= 6.5 * dt + 1.25 &&      // pulo/queda plausíveis
-      y >= -0.5 && y <= 7.6 &&
-      posicaoLivre(x, z, y);                       // sem atravessar parede/móvel
+      y >= -0.5 && y <= this.mapa.ALTURA_MAXIMA &&
+      this.mapa.posicaoLivre(x, z, y);             // sem atravessar parede/móvel
     if (!valido) {
       this.enviar(id, { tipo: "correcao", x: j.x, z: j.z, y: j.y, yaw: j.yaw });
       return;
@@ -262,12 +298,13 @@ export class LogicaSalaTiro {
     if (j.protegidoAte > agora) j.protegidoAte = Math.min(j.protegidoAte, agora + 250);
 
     // Dispersão pequena da arma (o servidor sorteia, não o cliente).
-    const dir = direcaoOlhar(
+    const dir = this.mapa.direcaoOlhar(
       yaw + (this.aleatorio() - 0.5) * 0.011,
       j.pitch + (this.aleatorio() - 0.5) * 0.011);
     const ox = j.x, oy = j.y + OLHO, oz = j.z;
-    const parede = raioPredio(ox, oy, oz, dir.x, dir.y, dir.z, 70);
-    const tParede = parede ? parede.t : 70;
+    const parede = this.mapa.raioPredio(ox, oy, oz, dir.x, dir.y, dir.z, 90);
+    const alcance = 90;
+    const tParede = parede ? parede.t : alcance;
 
     // Jogador mais perto atingido pelo raio (cápsula vertical r=0,40).
     let alvo = null, tAlvo = Infinity, cabeca = false;
@@ -369,6 +406,20 @@ export class LogicaSalaTiro {
     }
   }
 
+  // Move o robô deslizando e ajusta o chão; se o pouso deixar o corpo
+  // dentro de uma parede/quina (escadaria da favela), desfaz o passo.
+  moverRobo(robo, dx, dz) {
+    const antes = { x: robo.x, z: robo.z, y: robo.y };
+    const mov = this.mapa.moverComColisao(robo.x, robo.z, robo.y, dx, dz);
+    robo.x = mov.x; robo.z = mov.z;
+    robo.y = this.mapa.alturaChao(robo.x, robo.z, robo.y + 0.4);
+    if (!this.mapa.posicaoLivre(robo.x, robo.z, robo.y)) {
+      robo.x = antes.x; robo.z = antes.z; robo.y = antes.y;
+      return false;
+    }
+    return true;
+  }
+
   tickRobos(agora, dt) {
     if (dt <= 0) return;
     for (const robo of this.jogadores.values()) {
@@ -383,7 +434,7 @@ export class LogicaSalaTiro {
         if (d < alvoDist) { alvoDist = d; alvo = o; }
       }
       const veAlvo = alvo && alvoDist < 32 &&
-        visaoLivre(robo.x, robo.y + OLHO, robo.z, alvo.x, alvo.y + 1.25, alvo.z);
+        this.mapa.visaoLivre(robo.x, robo.y + OLHO, robo.z, alvo.x, alvo.y + 1.25, alvo.z);
 
       if (veAlvo) {
         // Enfrenta: encara o alvo, anda de lado e atira em rajadas.
@@ -398,11 +449,9 @@ export class LogicaSalaTiro {
         const fx = Math.sin(robo.yaw), fz = Math.cos(robo.yaw);
         const rx = -Math.cos(robo.yaw), rz = Math.sin(robo.yaw);
         const vel = 3.6;
-        const mov = moverComColisao(robo.x, robo.z, robo.y,
+        this.moverRobo(robo,
           (fx * frente + rx * robo.strafe * 0.85) * vel * dt,
           (fz * frente + rz * robo.strafe * 0.85) * vel * dt);
-        robo.x = mov.x; robo.z = mov.z;
-        robo.y = alturaChao(robo.x, robo.z, robo.y + 0.4);
         // Rajadas com erro que cresce com a distância (não é aimbot).
         if (agora >= robo.proximoTiroEm && Math.abs(diferencaAngulo(robo.yaw, yawAlvo)) < 0.35) {
           const erro = 0.03 + alvoDist * 0.0022;
@@ -420,16 +469,17 @@ export class LogicaSalaTiro {
         continue;
       }
 
-      // Sem visão: caça pelo mapa seguindo os nós do prédio.
+      // Sem visão: caça pelo mapa seguindo os nós do cenário.
       if (!robo.caminho?.length || agora > robo.proximaDecisao) {
         robo.proximaDecisao = agora + 1600;
         const destino = alvo
-          ? noMaisPerto(alvo.x, alvo.z, alvo.y)
-          : Math.floor(this.aleatorio() * NOS.length);
-        robo.caminho = caminhoNos(noMaisPerto(robo.x, robo.z, robo.y), destino) || [];
+          ? this.mapa.noMaisPerto(alvo.x, alvo.z, alvo.y)
+          : Math.floor(this.aleatorio() * this.mapa.NOS.length);
+        robo.caminho = this.mapa.caminhoNos(
+          this.mapa.noMaisPerto(robo.x, robo.z, robo.y), destino) || [];
         if (robo.caminho.length > 1) robo.caminho.shift();
       }
-      const no = NOS[robo.caminho?.[0]];
+      const no = this.mapa.NOS[robo.caminho?.[0]];
       if (!no) continue;
       const dx = no.x - robo.x, dz = no.z - robo.z;
       const dist = Math.hypot(dx, dz);
@@ -439,10 +489,7 @@ export class LogicaSalaTiro {
       robo.pitch *= 0.9;
       const vel = 4.7;
       const antes = { x: robo.x, z: robo.z };
-      const mov = moverComColisao(robo.x, robo.z, robo.y,
-        (dx / dist) * vel * dt, (dz / dist) * vel * dt);
-      robo.x = mov.x; robo.z = mov.z;
-      robo.y = alturaChao(robo.x, robo.z, robo.y + 0.4);
+      this.moverRobo(robo, (dx / dist) * vel * dt, (dz / dist) * vel * dt);
       // Travou num móvel: pula esse nó e recalcula.
       if (Math.hypot(robo.x - antes.x, robo.z - antes.z) < vel * dt * 0.25) {
         if (!robo.travadoDesde) robo.travadoDesde = agora;

@@ -129,3 +129,19 @@ body {
   .hero h1 { font-size: clamp(1.7rem, 7vh, 2.6rem); }
   .topo { padding: 8px 16px; }
 }
+
+/* Banner de instalação do PWA */
+.banner-instalar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  justify-content: center; text-align: left;
+  background: linear-gradient(180deg, rgba(75,42,133,.55), rgba(43,26,94,.55));
+  border: 2px solid var(--borda, #4b2a85); border-radius: 18px;
+  padding: 14px 16px; max-width: 640px; width: 100%;
+}
+.banner-instalar-texto { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; }
+.banner-instalar-texto strong { font-size: 1.08rem; }
+.banner-instalar-texto small { color: var(--suave); line-height: 1.4; }
+.btn-instalar {
+  background: linear-gradient(180deg, #ffc44d, #f08c00); color: #381c02;
+  border-color: #ffd98a; box-shadow: 0 6px 22px rgba(240,140,0,.35);
+}

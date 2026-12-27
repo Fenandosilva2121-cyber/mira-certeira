@@ -506,3 +506,96 @@ test("sala de tiro: meta de abates encerra, pódio e jogar de novo", () => {
   assert.equal(cheia.entrar("extra", "Extra", t0).erro, "lotada");
   assert.equal([...cheia.jogadores.values()].filter((j) => j.robo).length, 0);
 });
+
+// ---------- Tiro no Prédio: cenário Favela ----------
+import * as Favela from "../worker-tiro/src/favela.js";
+import { resolverCenarioSala } from "../worker-tiro/src/sala.js";
+
+test("favela: nascimentos livres, mapa conectado e escadarias sobem", () => {
+  for (const s of Favela.NASCIMENTOS)
+    assert.ok(Favela.posicaoLivre(s.x, s.z, s.y), `nascimento livre ${JSON.stringify(s)}`);
+  for (const n of Favela.NOS)
+    assert.ok(Favela.posicaoLivre(n.x, n.z, n.y), `nó livre ${n.i}`);
+  const vistos = new Set([0]);
+  const fila = [0];
+  while (fila.length) {
+    const atual = fila.pop();
+    for (const viz of Favela.ARESTAS[atual])
+      if (!vistos.has(viz)) { vistos.add(viz); fila.push(viz); }
+  }
+  assert.equal(vistos.size, Favela.NOS.length);
+  // Chão: rua 0, pracinha 0, becos sobem por nível, mirante 7
+  assert.equal(Favela.alturaChao(0, 15.5, 0), 0);
+  assert.equal(Favela.alturaChao(17, 7, 0), 0);
+  assert.equal(Favela.alturaChao(-11, 10.7, 1.4), 1.4);
+  assert.equal(Favela.alturaChao(-11, 3.7, 2.8), 2.8);
+  assert.equal(Favela.alturaChao(0, -17.5, 7), 7);
+  const meioEscada = Favela.alturaChao(-7, 12, 0.7);
+  assert.ok(meioEscada > 0.4 && meioEscada < 1.1, `escadaria ${meioEscada}`);
+  // Tiro na rua bate no mercadinho; tiro no beco bate em casa/muro
+  const hitRua = Favela.raioPredio(-20, 1.62, 14.3, 1, 0, 0, 90);
+  assert.equal(hitRua.caixa.tipo, "loja");
+  // Cliente e servidor usam exatamente o mesmo mapa da favela
+  const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/favela.js", import.meta.url), "utf8");
+  const servidor = readFileSync(new URL("../worker-tiro/src/favela.js", import.meta.url), "utf8");
+  assert.equal(cliente, servidor);
+  assert.ok(Favela.CASAS.length >= 30);
+  assert.ok(Favela.CASAS.some((c) => c.laje && c.escadaLaje), "laje com escada externa");
+});
+
+test("salas separam cenário: pública antiga é prédio, código nasce no criador", () => {
+  // Cliente antigo em cache: publica/publica-2 continuam prédio
+  assert.equal(resolverCenarioSala("publica", null, false, "predio"), "predio");
+  assert.equal(resolverCenarioSala("publica-2", "favela", false, "predio"), "predio");
+  assert.equal(resolverCenarioSala("publica-favela", null, false, "predio"), "favela");
+  assert.equal(resolverCenarioSala("publica-favela-3", null, true, "favela"), "favela");
+  // Código: quem cria escolhe; quem entra depois cai no mesmo cenário
+  assert.equal(resolverCenarioSala("codigo-abcde", "favela", false, "predio"), "favela");
+  assert.equal(resolverCenarioSala("codigo-abcde", "predio", true, "favela"), "favela");
+  assert.equal(resolverCenarioSala("codigo-abcde", null, true, "favela"), "favela");
+  assert.equal(resolverCenarioSala("codigo-abcde", null, false, "favela"), "predio");
+});
+
+test("sala na favela: robôs completam, tiro acerta, mata, renasce e parede bloqueia", () => {
+  const { sala, mensagens } = salaTiroDeTeste({ metaAbates: 2, cenario: "favela" });
+  const t0 = 5_000_000;
+  assert.equal(sala.cenario, "favela");
+  assert.ok(sala.entrar("a", "Fernando", t0).ok);
+  const robos = [...sala.jogadores.values()].filter((j) => j.robo);
+  assert.equal(robos.length, 5);
+  assert.ok(sala.entrar("b", "Amigo", t0).ok);
+  // Estado anuncia o cenário pro cliente montar a cena certa
+  assert.ok(mensagens.some((m) => m.msg.tipo === "estado" && m.msg.cenario === "favela"));
+
+  const a = sala.jogadores.get("a"), b = sala.jogadores.get("b");
+  // Frente a frente na pracinha
+  Object.assign(a, { x: 14, z: 7.2, y: 0, protegidoAte: 0, ultimoMovEm: t0 });
+  Object.assign(b, { x: 18, z: 7.2, y: 0, protegidoAte: 0 });
+  let agora = t0 + 100;
+  for (let i = 0; i < 3; i++) {
+    const ev = sala.atirar("a", Math.PI / 2, -0.09, agora); // olhando pro leste
+    assert.equal(ev.acertou, "b", `tiro ${i}`);
+    agora += 200;
+  }
+  assert.equal(b.vivo, false);
+  assert.equal(a.abates, 1);
+  sala.tick(agora + 3100);
+  assert.equal(b.vivo, true);
+  assert.ok(Favela.posicaoLivre(b.x, b.z, b.y), "renasceu em ponto livre da favela");
+
+  // Parede bloqueia: b dentro da fileira de casas, a atirando do beco
+  Object.assign(a, { x: -11, z: 10.7, y: 1.4, protegidoAte: 0 });
+  Object.assign(b, { x: -11, z: 6.5, y: 1.4, protegidoAte: 0 });
+  const evParede = sala.atirar("a", Math.PI, -0.04, agora + 3400);
+  assert.equal(evParede.acertou, null);
+  assert.ok(evParede.destino.z > 7.5, "tiro parou na casa/muro");
+
+  // Movimento validado no mapa da favela: teleporte recusado
+  sala.mover("a", 20, -18, 7, 0, 0, agora + 9000);
+  assert.equal(a.x, -11);
+  // Robôs navegam sem sair do mapa nem atravessar parede
+  for (let t = 0; t < 240; t++) sala.tick(agora + 10000 + t * 120);
+  for (const j of sala.jogadores.values())
+    if (j.robo && j.vivo)
+      assert.ok(Favela.posicaoLivre(j.x, j.z, j.y), `robô em posição válida ${j.nome}`);
+});

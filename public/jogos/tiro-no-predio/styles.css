@@ -459,3 +459,12 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .botoes-acao { align-items: flex-end; }
 #btn-recarregar { margin-bottom: 34px; }
 #btn-pular { margin-bottom: 6px; }
+
+/* Cards de cenário (Prédio × Favela) na tela de entrada */
+.cenarios { max-width: 640px; }
+.cenario-predio { background: linear-gradient(180deg, rgba(27,42,94,.92), rgba(13,24,54,.92)); }
+.cenario-favela { background: linear-gradient(180deg, rgba(150,72,32,.92), rgba(92,42,20,.92)); }
+.cenario-predio.selecionado { background: linear-gradient(180deg, rgba(47,90,168,.95), rgba(24,44,102,.95)); }
+.cenario-favela.selecionado { background: linear-gradient(180deg, rgba(224,122,63,.95), rgba(150,72,32,.95)); }
+.cenarios .sala-icone { font-size: 2.5rem; }
+.cenarios strong { font-size: 1.12rem; }

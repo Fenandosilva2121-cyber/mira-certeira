@@ -33,6 +33,15 @@
     </div>
     <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
       <strong>ranking</strong> e fica salva.</p>
+    <div id="banner-instalar" class="banner-instalar oculto">
+      <div class="banner-instalar-texto">
+        <strong>📲 Instale o JogosDaqui</strong>
+        <small>Abre em tela cheia como aplicativo, direto da tela inicial — sem Play Store.</small>
+      </div>
+      <button id="btn-instalar-app" class="btn btn-instalar" type="button">Instalar o app</button>
+      <button id="btn-instalar-depois" class="btn btn-fantasma" type="button">Agora não</button>
+    </div>
+    <p id="instalar-dica" class="aviso oculto"></p>
     <label class="busca">
       <span aria-hidden="true">🔎</span>
       <input id="busca" type="search" placeholder="Buscar jogo…" autocomplete="off">
@@ -249,7 +258,7 @@
       </div>
     </article>
 
-    <article class="card" data-categoria="tiro online" data-busca="tiro no predio fps primeira pessoa online multiplayer edificio lobby escritorio mezanino amigos sala codigo">
+    <article class="card" data-categoria="tiro online" data-busca="tiro no predio favela fps primeira pessoa online multiplayer edificio lobby escritorio mezanino beco escadaria laje campinho amigos sala codigo">
       <div class="capa capa-predio" aria-hidden="true">
         <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
           <defs>
@@ -307,14 +316,14 @@
           <circle cx="200" cy="66" r="4.5" fill="#e5484d"/>
           <path d="M200 30 v16 M200 86 v16 M164 66 h16 M220 66 h16" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
         </svg>
-        <span class="selo">🏢 Tiro online</span>
+        <span class="selo">🏢🏘️ Tiro online</span>
       </div>
       <div class="card-corpo">
         <h2>Tiro no Prédio</h2>
-        <p>Tiro <strong>online em primeira pessoa</strong> num prédio de dois andares:
-          lobby, escritórios, arquivo e mezanino. <strong>15 abates</strong> vencem —
-          sozinho, robôs 🤖 entram na partida.</p>
-        <ul class="card-meta"><li>👥 Até 12 jogadores</li><li>🔑 Sala por código</li><li>🏆 Ranking global</li></ul>
+        <p>Tiro <strong>online em primeira pessoa</strong> em dois cenários: o
+          <strong>🏢 prédio</strong> de dois andares e a <strong>🏘️ favela</strong> no morro
+          ao fim de tarde. <strong>15 abates</strong> vencem — sozinho, robôs 🤖 entram na partida.</p>
+        <ul class="card-meta"><li>🏢🏘️ 2 cenários</li><li>👥 Até 12 jogadores</li><li>🔑 Sala por código</li><li>🏆 Ranking global</li></ul>
         <div class="card-acoes">
           <a class="btn btn-jogar" href="/jogos/tiro-no-predio/">▶ Jogar</a>
           <button class="btn btn-fantasma" type="button" data-ranking-jogo="tiro-no-predio">🏆 Ranking</button>
@@ -376,6 +385,7 @@
 </footer>
 
 <script src="/shared/conta.js"></script>
+<script src="/shared/instalar.js"></script>
 <script src="/portal.js"></script>
 </body>
 </html>

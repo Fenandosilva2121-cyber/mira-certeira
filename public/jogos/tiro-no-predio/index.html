@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tiro no Prédio — FPS online em primeira pessoa | JogosDaqui</title>
-<meta name="description" content="Jogo de tiro online em primeira pessoa dentro de um prédio de dois andares: lobby, escritórios, arquivo, mezanino e ponte. Sala pública ou código com amigos, robôs quando está sozinho, ranking no JogosDaqui.">
+<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública ou código com amigos, robôs quando está sozinho, ranking no JogosDaqui.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="topo">
-  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>🏢 Tiro no Prédio</span></div>
+  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>🏢🏘️ Tiro no Prédio</span></div>
   <nav class="acoes">
     <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
     <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
@@ -43,7 +43,7 @@
         <div id="lider" class="lider"></div>
       </div>
       <div class="hud-dir">
-        <canvas id="minimapa" width="132" height="96" aria-label="Mapa do prédio"></canvas>
+        <canvas id="minimapa" width="132" height="96" aria-label="Mapa do cenário"></canvas>
         <div class="hud-botoes">
           <button id="btn-placar" class="btn-icone" type="button" aria-label="Placar da partida">📋</button>
           <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
@@ -91,11 +91,21 @@
 
     <!-- Tela inicial: nome, sala e conta em pé; virar só na partida -->
     <div id="tela-inicio" class="painel">
-      <h1>🏢 Tiro no Prédio</h1>
-      <p class="sub">Tiro <strong>online em primeira pessoa</strong> dentro de um prédio de
-        <strong>dois andares</strong>: lobby, escritórios, arquivo, mezanino e ponte.
+      <h1>🏢🏘️ Tiro no Prédio</h1>
+      <p class="sub">Tiro <strong>online em primeira pessoa</strong> em dois cenários:
+        o <strong>prédio</strong> de dois andares e a <strong>favela</strong> no morro ao fim de tarde.
         Joystick pra andar, arraste pra mirar, botão grande pra atirar.
         Quem fizer <strong>15 abates</strong> primeiro vence (ou quem liderar em 5 minutos). 🎯</p>
+      <div class="salas cenarios" role="radiogroup" aria-label="Escolha o cenário">
+        <button class="sala-opcao cenario-predio selecionado" type="button" data-cenario="predio" role="radio" aria-checked="true">
+          <span class="sala-icone">🏢</span><strong>Prédio</strong>
+          <small>Lobby, escritórios, arquivo, mezanino e ponte à noite.</small>
+        </button>
+        <button class="sala-opcao cenario-favela" type="button" data-cenario="favela" role="radio" aria-checked="false">
+          <span class="sala-icone">🏘️</span><strong>Favela</strong>
+          <small>Becos, escadarias, lajes e campinho ao fim de tarde.</small>
+        </button>
+      </div>
       <label class="campo">Seu nome no jogo
         <input id="in-nome-jogador" type="text" maxlength="24" autocomplete="nickname"
                placeholder="Ex.: Fernando">
@@ -129,7 +139,9 @@
       <div class="linha-botoes">
         <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
         <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+        <button id="btn-instalar-app" class="btn btn-fantasma oculto" type="button">📲 Instalar o app</button>
       </div>
+      <p id="instalar-dica" class="aviso oculto"></p>
     </div>
 
     <!-- Menu durante a partida (o online não pausa) -->
@@ -165,6 +177,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="/shared/conta.js"></script>
+<script src="/shared/instalar.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

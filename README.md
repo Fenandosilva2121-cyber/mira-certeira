@@ -17,7 +17,7 @@ no Prédio, um Worker separado pra cada jogo).
 | 🏎️ Velocidade Máxima (corrida pseudo-3D) | `/jogos/velocidade-maxima/` | `velocidade-maxima` |
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
 | 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
-| 🏢 Tiro no Prédio (FPS online) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
+| 🏢🏘️ Tiro no Prédio (FPS online, prédio + favela) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
 
 O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
 e cards com capa desenhada em SVG. Nos cinco jogos o fluxo é o mesmo: entrada em pé
@@ -62,11 +62,20 @@ abaixo de 150s (teto 1200). Mapeamento nas colunas de `scores`:
 `wave` = colocação, `shots` = jogadores na corrida, `hits` = 1 (chegou),
 `headshots` = 1 se venceu com adversários, `kills` = jogadores vencidos.
 
-**Tiro no Prédio** é o FPS online em primeira pessoa: prédio de dois
+**Tiro no Prédio** é o FPS online em primeira pessoa, com **dois
+cenários** escolhidos na tela de entrada: o 🏢 **prédio** de dois
 andares (lobby com recepção e vão aberto, escritórios, sala de reunião
 de vidro, arquivo com estantes, copa, núcleo de elevadores, duas
 escadas largas, mezanino com guarda-corpo de vidro e ponte sobre o
-lobby). Gráficos "ultra" dentro do que um jogo de navegador no celular
+lobby, à noite) e a 🏘️ **favela** no morro ao fim de tarde (casas
+coloridas empilhadas em terraços, becos e escadarias ligando os níveis,
+lajes acessíveis com caixa d'água, rua principal com mercadinho e
+barzinho, pracinha com campinho, grafite, varais, fios, antenas e pipas
+no céu dourado). Sala pública separa os cenários (a do prédio mantém os
+nomes antigos `publica`/`publica-2` pra cliente em cache não quebrar; a
+da favela é `publica-favela`); sala com código nasce no cenário de quem
+criou e quem entrar pelo código cai no mesmo cenário (o servidor decide
+e informa o cliente, que troca a cena). Ranking é o mesmo pros dois. Gráficos "ultra" dentro do que um jogo de navegador no celular
 aguenta: materiais PBR com texturas procedurais em alta resolução
 (cor + normal + rugosidade gerados em canvas), reflexo de ambiente da
 cidade noturna (PMREM) em vidro/metal/piso polido, fachada de vidro de
@@ -94,7 +103,9 @@ recarregar e pular; no PC, WASD + mouse (clique atira), R, Espaço,
 Shift corre, Tab placar. Só a arma aparece em primeira pessoa, sem mão.
 O servidor de sala é a autoridade do combate: valida velocidade e
 colisão do movimento, cadência e munição, e traça cada tiro contra o
-mesmo mapa do cliente (`predio.js`, cópia idêntica nos dois lados).
+mesmo mapa do cenário (`predio.js`/`favela.js`, cópias idênticas nos
+dois lados); os robôs navegam pelos nós de cada mapa (becos, escadarias
+e lajes na favela).
 
 **Pontos do Tiro no Prédio** (recalculados no servidor do portal):
 300 por abate + 50 por headshot (teto de 2 por abate) + 1000 por vencer
@@ -131,12 +142,19 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
   (transporte/rotas), `src/sala.js` (lógica da sala, testável em Node),
   `src/labirinto.js` (geração determinística, cópia idêntica à do cliente)
 - `worker-tiro/` — servidor de sala do Tiro no Prédio (mesmo padrão,
-  Worker separado): `src/sala.js` (combate autoritativo + robôs) e
-  `src/predio.js` (mapa do prédio, cópia idêntica à do cliente)
+  Worker separado): `src/sala.js` (combate autoritativo + robôs +
+  cenário da sala), `src/predio.js` e `src/favela.js` (mapas dos dois
+  cenários, cópias idênticas às do cliente)
 - `public/shared/conta.js` + `conta.css` — conta única, modais de
   login/cadastro e ranking por jogo, compartilhados por todas as páginas
 - `public/manifest.webmanifest`, `sw.js`, `icons/` — PWA do portal
-  (a API `/api/` nunca é cacheada)
+  (manifest com atalhos pros jogos e ícones 192/512 + maskable; service worker
+  network-first com pré-cache dos jogos; a API `/api/` nunca é cacheada
+  e WebSocket não passa pelo service worker)
+- `public/shared/instalar.js` — botão/banner "📲 Instalar o app" no
+  catálogo e na entrada do Tiro no Prédio (prompt do navegador quando
+  disponível, instrução pelo menu do Chrome quando não; some se já
+  instalado e não insiste por 30 dias se dispensar)
 - `functions/api/[[path]].js` — API: cadastro, login, conta, pontuação, ranking
 - `functions/_lib.js` — senha (PBKDF2), sessão (JWT), whitelist de jogos e
   validações anti-abuso por jogo (incl. a fórmula de pontos da corrida)

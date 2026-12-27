@@ -4,7 +4,7 @@
 // a cota diária. A lógica do jogo fica em sala.js; aqui é só transporte.
 // Worker separado do Labirinto Online: um não derruba o outro.
 
-import { LogicaSalaTiro } from "./sala.js";
+import { LogicaSalaTiro, resolverCenarioSala } from "./sala.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -62,6 +62,7 @@ export class SalaTiro {
       const salvo = await this.ctx.storage.get("estado");
       if (salvo) {
         Object.assign(this.sala, {
+          cenario: salvo.cenario || "predio", // salas antigas são do prédio
           fase: salvo.fase, partidaInicio: salvo.partidaInicio,
           fimEm: salvo.fimEm, reiniciaEm: salvo.reiniciaEm,
           resultados: salvo.resultados || [],
@@ -97,6 +98,7 @@ export class SalaTiro {
   async persistir() {
     const s = this.sala;
     await this.ctx.storage.put("estado", {
+      cenario: s.cenario,
       fase: s.fase, partidaInicio: s.partidaInicio, fimEm: s.fimEm,
       reiniciaEm: s.reiniciaEm, resultados: s.resultados,
       contadorRobo: s.contadorRobo,
@@ -135,6 +137,13 @@ export class SalaTiro {
   async fetch(request) {
     const url = new URL(request.url);
     const nome = url.searchParams.get("nome") || "Jogador";
+    // Cenário da sala: pública separa prédio/favela pelo nome; código
+    // nasce no cenário de quem criou e depois o servidor manda.
+    const nomeSala = decodeURIComponent(url.pathname.split("/")[2] || "");
+    const cenario = resolverCenarioSala(
+      nomeSala, url.searchParams.get("cenario"),
+      this.sala.humanos().length > 0, this.sala.cenario);
+    this.sala.definirCenario(cenario);
     const par = new WebSocketPair();
     const [cliente, servidor] = Object.values(par);
     const id = crypto.randomUUID();

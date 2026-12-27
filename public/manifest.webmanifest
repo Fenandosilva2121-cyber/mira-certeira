@@ -1,1 +1,100 @@
-{"background_color":"#17102b","description":"JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima e mais.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"/icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"/icons/icon-512.png","type":"image/png"}],"lang":"pt-BR","name":"JogosDaqui","orientation":"any","scope":"/","short_name":"JogosDaqui","start_url":"/","theme_color":"#17102b"}
+{
+  "name": "JogosDaqui",
+  "short_name": "JogosDaqui",
+  "description": "JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e Tiro no Prédio (prédio e favela).",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "background_color": "#17102b",
+  "theme_color": "#17102b",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tiro no Prédio",
+      "short_name": "Tiro",
+      "description": "FPS online: prédio e favela",
+      "url": "/jogos/tiro-no-predio/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Labirinto Online",
+      "short_name": "Labirinto",
+      "description": "Corrida multiplayer no labirinto",
+      "url": "/jogos/labirinto-online/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Mira Certeira",
+      "short_name": "Mira",
+      "description": "Tiro no Velho Oeste",
+      "url": "/jogos/mira-certeira/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Velocidade Máxima",
+      "short_name": "Corrida",
+      "description": "Corrida ao pôr do sol",
+      "url": "/jogos/velocidade-maxima/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Floresta Aberta",
+      "short_name": "Floresta",
+      "description": "Mundo aberto na floresta",
+      "url": "/jogos/floresta-aberta/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
