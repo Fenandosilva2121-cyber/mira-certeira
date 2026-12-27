@@ -52,7 +52,7 @@ export function validarLogin({ email, password } = {}) {
 
 // ---------- Jogos do portal JogosDaqui ----------
 // Conta única, ranking por jogo. A whitelist é a fonte da verdade dos slugs.
-export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta"];
+export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta", "labirinto-online"];
 export const JOGO_PADRAO = "mira-certeira"; // compatível com o que já está no ar
 
 export function validarJogo(game) {
@@ -169,6 +169,41 @@ function validarPontuacaoFloresta(p) {
   } };
 }
 
+// Fórmula de pontos do Labirinto Online (corrida multiplayer até a saída),
+// recalculada no servidor a partir de colocação, nº de jogadores e tempo:
+//   base pela colocação (1º=5000, 2º=4200, 3º=3600, 4º=3100, 5º=2700,
+//   6º=2400, 7º=2150, 8º=1950, 9º=1800, 10º=1650, depois -100 por posição,
+//   piso de 600) — corrida solo (1 jogador) vale base fixa de 2500, porque
+//   é contra o relógio, sem adversário humano (robôs não contam).
+// + bônus de tempo: 10 pontos por segundo abaixo de 150s, teto de 1200.
+// Teto multiplayer: 5000 + 1200 = 6200 (tempo mínimo válido 20s).
+const BASE_LABIRINTO = [0, 5000, 4200, 3600, 3100, 2700, 2400, 2150, 1950, 1800, 1650];
+export function pontosLabirinto({ position, players, durationSec } = {}) {
+  const base = players <= 1
+    ? 2500
+    : (BASE_LABIRINTO[position] ?? Math.max(600, 1650 - (position - 10) * 100));
+  const bonusTempo = Math.min(1200, Math.max(0, (150 - durationSec) * 10));
+  return base + bonusTempo;
+}
+
+function validarPontuacaoLabirinto(p) {
+  const { score, position, players, durationSec } = p;
+  for (const [campo, valor] of Object.entries({ score, position, players, durationSec }))
+    if (!Number.isInteger(valor) || valor < 0) return { erro: `Campo inválido: ${campo}.` };
+  if (players < 1 || players > 20) return { erro: "Número de jogadores inválido." };
+  if (position < 1 || position > players) return { erro: "Colocação inválida." };
+  if (durationSec < 20 || durationSec > 900) return { erro: "Tempo de corrida inválido." };
+  const esperado = pontosLabirinto({ position, players, durationSec });
+  if (score !== esperado) return { erro: "Pontuação incompatível com colocação, jogadores e tempo." };
+  // Mapeamento pras colunas existentes: wave = colocação, shots = jogadores
+  // na corrida, hits = 1 (chegou), headshots = 1 se venceu, kills = vencidos.
+  return { valor: {
+    game: "labirinto-online", score, wave: position, shots: players,
+    hits: 1, headshots: position === 1 && players > 1 ? 1 : 0,
+    kills: players - position, durationSec,
+  } };
+}
+
 // Anti-abuso razoável: os números da partida precisam ser coerentes entre si.
 // Regras do Mira Certeira: onda = 1 + floor(abates/8); maior prêmio
 // por abate é o dourado (500) com headshot (+50%) e combo até x5 = 3.750.
@@ -177,6 +212,7 @@ export function validarPontuacao(p = {}) {
   if (jogo.erro) return jogo;
   if (jogo.game === "velocidade-maxima") return validarPontuacaoCorrida(p);
   if (jogo.game === "floresta-aberta") return validarPontuacaoFloresta(p);
+  if (jogo.game === "labirinto-online") return validarPontuacaoLabirinto(p);
   const campos = ["score", "wave", "shots", "hits", "headshots", "kills", "durationSec"];
   const v = {};
   for (const c of campos) {

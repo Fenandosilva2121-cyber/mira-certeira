@@ -22,6 +22,11 @@ window.JogosDaquiConta = (() => {
       extra: (w) => ["", "🪓 Madeireiro", "👮 Polícia", "🏹 Índio", "🐆 Onça"][w] || "🌳 Floresta",
       rotuloExtra: "Personagem do recorde",
     },
+    "labirinto-online": {
+      nome: "Labirinto Online", icone: "🌀",
+      extra: (w) => `${w}º lugar`,
+      rotuloExtra: "Melhor chegada",
+    },
   };
 
   let usuario = null;
@@ -149,6 +154,8 @@ window.JogosDaquiConta = (() => {
       return `P${h.wave} · ${h.kills} ultrapassagens · ${h.duration_sec}s`;
     if (h.game === "floresta-aberta")
       return `${JOGOS["floresta-aberta"].extra(h.wave)} · ${h.kills} ações · ${h.duration_sec}s`;
+    if (h.game === "labirinto-online")
+      return `${h.wave}º de ${h.shots} jogadores · ${h.duration_sec}s`;
     return `onda ${h.wave} · ${h.kills} abates`;
   }
 

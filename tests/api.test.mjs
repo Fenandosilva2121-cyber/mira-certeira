@@ -183,3 +183,159 @@ test("pontuação da floresta incoerente é rejeitada", () => {
   ];
   for (const c of casos) assert.ok(validarPontuacao(c).erro, JSON.stringify(c));
 });
+
+import { pontosLabirinto } from "../functions/_lib.js";
+import {
+  gerarLabirinto, proximaCelula, centroCelula, celulaDe, LARGADA, SAIDA, COLUNAS,
+} from "../worker-labirinto/src/labirinto.js";
+import { LogicaSala } from "../worker-labirinto/src/sala.js";
+import { readFileSync } from "node:fs";
+
+test("fórmula do labirinto: colocação + tempo, solo vale menos", () => {
+  // 1º de 8 em 90s: base 5000 + 60s abaixo de 150 (600) = 5600
+  assert.equal(pontosLabirinto({ position: 1, players: 8, durationSec: 90 }), 5600);
+  // 3º de 5 em 200s: base 3600, sem bônus de tempo
+  assert.equal(pontosLabirinto({ position: 3, players: 5, durationSec: 200 }), 3600);
+  // Solo contra o relógio: base 2500 + bônus (teto 1200)
+  assert.equal(pontosLabirinto({ position: 1, players: 1, durationSec: 60 }), 3400);
+  assert.equal(pontosLabirinto({ position: 1, players: 1, durationSec: 20 }), 3700);
+  // 15º: base cai 100 por posição depois do 10º (1650 - 500 = 1150)
+  assert.equal(pontosLabirinto({ position: 15, players: 20, durationSec: 300 }), 1150);
+});
+
+const labirintoOk = {
+  game: "labirinto-online", position: 1, players: 8, durationSec: 90, score: 5600,
+};
+
+test("pontuação do labirinto coerente passa e mapeia pras colunas", () => {
+  assert.equal(validarJogo("labirinto-online").game, "labirinto-online");
+  const v = validarPontuacao(labirintoOk).valor;
+  assert.equal(v.game, "labirinto-online");
+  assert.equal(v.wave, 1);      // colocação
+  assert.equal(v.shots, 8);     // jogadores na corrida
+  assert.equal(v.hits, 1);      // chegou
+  assert.equal(v.headshots, 1); // venceu com adversários
+  assert.equal(v.kills, 7);     // jogadores vencidos
+  const solo = validarPontuacao({
+    game: "labirinto-online", position: 1, players: 1, durationSec: 60, score: 3400,
+  }).valor;
+  assert.equal(solo.headshots, 0); // solo não é "vitória" sobre ninguém
+  assert.equal(solo.kills, 0);
+});
+
+test("pontuação do labirinto incoerente é rejeitada", () => {
+  const casos = [
+    { ...labirintoOk, score: 5601 },     // fora da fórmula
+    { ...labirintoOk, score: 99999 },
+    { ...labirintoOk, position: 9 },     // colocação além dos jogadores
+    { ...labirintoOk, position: 0 },
+    { ...labirintoOk, players: 21 },     // sala comporta no máximo 20
+    { ...labirintoOk, players: 0 },
+    { ...labirintoOk, durationSec: 10 }, // rápido demais pro labirinto
+    { ...labirintoOk, durationSec: 1000 },
+    // solo cobrando base de multiplayer
+    { game: "labirinto-online", position: 1, players: 1, durationSec: 90, score: 5600 },
+    { game: "labirinto-online" },
+  ];
+  for (const c of casos) assert.ok(validarPontuacao(c).erro, JSON.stringify(c));
+});
+
+test("labirinto é determinístico pela seed e sempre tem solução", () => {
+  for (const seed of [1, 42, 999, 123456, 2 ** 30]) {
+    const a = gerarLabirinto(seed);
+    const b = gerarLabirinto(seed);
+    assert.deepEqual([...a.paredes], [...b.paredes], `seed ${seed} determinística`);
+    // Todas as células alcançáveis a partir da saída (BFS sem -1)
+    assert.ok([...a.distSaida].every((d) => d >= 0), `seed ${seed} sem célula isolada`);
+    const distLargada = a.distSaida[LARGADA.cy * COLUNAS + LARGADA.cx];
+    assert.ok(distLargada >= 30 && distLargada <= 160, `seed ${seed} caminho ${distLargada}`);
+  }
+  // Seeds diferentes geram labirintos diferentes
+  assert.notDeepEqual([...gerarLabirinto(1).paredes], [...gerarLabirinto(2).paredes]);
+  // Cliente e servidor usam exatamente o mesmo código de geração
+  const cliente = readFileSync(new URL("../public/jogos/labirinto-online/labirinto.js", import.meta.url), "utf8");
+  const servidor = readFileSync(new URL("../worker-labirinto/src/labirinto.js", import.meta.url), "utf8");
+  assert.equal(cliente, servidor);
+});
+
+function salaDeTeste() {
+  const mensagens = [];
+  const sala = new LogicaSala({
+    enviar: (destino, msg) => mensagens.push({ destino, msg }),
+    sortearSeed: () => 42,
+  });
+  return { sala, mensagens };
+}
+
+// Anda pelo caminho mais curto até a saída, passo a passo, como um cliente.
+function correrAteSaida(sala, id, inicioMs) {
+  let agora = inicioMs;
+  for (let passo = 0; passo < 300; passo++) {
+    const j = sala.jogadores.get(id);
+    if (j.colocacao) return agora;
+    const { cx, cy } = celulaDe(j.x, j.y);
+    const proxima = proximaCelula(sala.lab, cx, cy);
+    assert.ok(proxima, "sempre há próximo passo até a saída");
+    const alvo = centroCelula(proxima.cx, proxima.cy);
+    agora += 600; // 2 ladrilhos em 0,6s = velocidade válida
+    sala.mover(id, alvo.x, alvo.y, 0, agora);
+  }
+  throw new Error("não chegou");
+}
+
+test("sala: 2 jogadores, prontos largam juntos, chegada e pódio", () => {
+  const { sala, mensagens } = salaDeTeste();
+  const t0 = 1_000_000;
+  assert.ok(sala.entrar("a", "Fernando", t0).ok);
+  assert.ok(sala.entrar("b", "Amigo", t0).ok);
+  assert.equal(sala.fase, "lobby");
+  sala.pronto("a", true, t0);
+  assert.equal(sala.fase, "lobby"); // falta o outro ficar pronto
+  sala.pronto("b", true, t0);
+  assert.equal(sala.fase, "contagem");
+  assert.equal(sala.seed, 42);
+  sala.tick(t0 + 2999);
+  assert.equal(sala.fase, "contagem");
+  sala.tick(t0 + 3000);
+  assert.equal(sala.fase, "correndo");
+  assert.equal(sala.largadaEm, t0 + 3000);
+
+  // Teleporte é recusado e o servidor devolve a posição válida
+  const antes = { ...sala.jogadores.get("b") };
+  sala.mover("b", 49.5, 1.5, 0, t0 + 3100);
+  assert.equal(sala.jogadores.get("b").x, antes.x);
+  assert.ok(mensagens.some((m) => m.destino === "b" && m.msg.tipo === "correcao"));
+
+  // Posições estimadas: quem andou fica na frente
+  const fimA = correrAteSaida(sala, "a", t0 + 3000);
+  assert.equal(sala.jogadores.get("a").colocacao, 1);
+  assert.ok(mensagens.some((m) => m.msg.tipo === "chegada" && m.msg.id === "a"));
+  assert.equal(sala.fase, "correndo"); // b ainda tem 1 minuto
+  sala.tick(fimA + 61_000);
+  assert.equal(sala.fase, "fim");
+  assert.equal(sala.resultados[0].id, "a");
+  assert.equal(sala.resultados[0].chegou, true);
+  assert.equal(sala.resultados[1].id, "b");
+  assert.equal(sala.resultados[1].chegou, false);
+
+  // Correr de novo volta pro lobby limpo
+  sala.correrDeNovo("a");
+  assert.equal(sala.fase, "lobby");
+  assert.equal(sala.jogadores.get("a").pronto, false);
+});
+
+test("sala: solo larga contra o relógio e sala lota em 20", () => {
+  const { sala } = salaDeTeste();
+  const t0 = 2_000_000;
+  sala.entrar("solo", "Fernando", t0);
+  sala.comecarSolo("solo", t0);
+  assert.equal(sala.fase, "contagem");
+  sala.tick(t0 + 3000);
+  correrAteSaida(sala, "solo", t0 + 3000);
+  assert.equal(sala.fase, "fim"); // chegou: encerra na hora
+  assert.equal(sala.resultados[0].jogadores, 1);
+
+  const { sala: cheia } = salaDeTeste();
+  for (let i = 0; i < 20; i++) assert.ok(cheia.entrar(`j${i}`, `J${i}`, t0).ok);
+  assert.equal(cheia.entrar("extra", "Extra", t0).erro, "lotada");
+});

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JogosDaqui — sua loja de jogos</title>
-<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima, Floresta Aberta e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
+<meta name="description" content="Vários jogos num link só: Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e mais. Conta única, ranking por jogo, jogue sem conta ou dispute o topo.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -42,6 +42,7 @@
       <button class="chip" type="button" data-categoria="tiro">🎯 Tiro</button>
       <button class="chip" type="button" data-categoria="corrida">🏎️ Corrida</button>
       <button class="chip" type="button" data-categoria="aventura">🌳 Aventura</button>
+      <button class="chip" type="button" data-categoria="online">🌀 Online</button>
       <button class="chip" type="button" data-categoria="em-breve">✨ Em breve</button>
     </div>
   </section>
@@ -186,6 +187,64 @@
         <div class="card-acoes">
           <a class="btn btn-jogar" href="/jogos/floresta-aberta/">▶ Jogar</a>
           <button class="btn btn-fantasma" type="button" data-ranking-jogo="floresta-aberta">🏆 Ranking</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" data-categoria="online" data-busca="labirinto online multiplayer corrida saida amigos sala codigo jogadores tempo real">
+      <div class="capa capa-labirinto" aria-hidden="true">
+        <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ceuLabirinto" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#12082e"/><stop offset=".65" stop-color="#2b1a5e"/>
+              <stop offset="1" stop-color="#4b2a85"/>
+            </linearGradient>
+            <radialGradient id="portalLabirinto" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#d8fbff"/><stop offset=".55" stop-color="#4dd0e1"/>
+              <stop offset="1" stop-color="#4dd0e1" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="400" height="225" fill="url(#ceuLabirinto)"/>
+          <g fill="#ffffff" opacity=".8">
+            <circle cx="48" cy="30" r="2.2"/><circle cx="140" cy="18" r="1.8"/>
+            <circle cx="268" cy="26" r="2.2"/><circle cx="352" cy="44" r="1.8"/>
+          </g>
+          <g fill="none" stroke="#2e7d4f" stroke-width="13" stroke-linecap="square">
+            <path d="M28 205 V84 H150 V140 H84 V205"/>
+            <path d="M150 84 V44 H262 V110 H206 V168 H318 V205"/>
+            <path d="M262 44 H372 V150 H318"/>
+            <path d="M28 140 H84 M206 110 H262 M150 205 H262"/>
+          </g>
+          <g fill="none" stroke="#43a35f" stroke-width="4" stroke-linecap="square" opacity=".85">
+            <path d="M28 198 V84 H150 V140 H84 V198"/>
+            <path d="M150 84 V44 H262 V110 H206 V168 H318 V198"/>
+            <path d="M262 44 H372 V150 H318"/>
+          </g>
+          <circle cx="346" cy="182" r="34" fill="url(#portalLabirinto)"/>
+          <ellipse cx="346" cy="182" rx="13" ry="22" fill="none" stroke="#bffcff" stroke-width="4"/>
+          <g>
+            <circle cx="56" cy="186" r="9" fill="#ffd9b3"/>
+            <path d="M46 196 q10-7 20 0 l3 16 H43 Z" fill="#e5484d"/>
+            <circle cx="118" cy="116" r="8" fill="#c98d64"/>
+            <path d="M109 125 q9-6 18 0 l3 14 h-24 Z" fill="#2f7fd0"/>
+            <circle cx="238" cy="140" r="8" fill="#ffd9b3"/>
+            <path d="M229 149 q9-6 18 0 l3 14 h-24 Z" fill="#f5a623"/>
+          </g>
+          <g fill="#ffb02e">
+            <circle cx="28" cy="84" r="5"/><circle cx="262" cy="44" r="5"/><circle cx="206" cy="168" r="5"/>
+          </g>
+        </svg>
+        <span class="selo">🌀 Online</span>
+      </div>
+      <div class="card-corpo">
+        <h2>Labirinto Online</h2>
+        <p>Corrida <strong>multiplayer em tempo real</strong> num labirinto 3D gigante:
+          todo mundo larga junto e quem achar a <strong>saída</strong> primeiro vence.
+          Sala pública ou código pra jogar com amigos.</p>
+        <ul class="card-meta"><li>👥 Até 20 jogadores</li><li>🔑 Sala por código</li><li>🏆 Ranking global</li></ul>
+        <div class="card-acoes">
+          <a class="btn btn-jogar" href="/jogos/labirinto-online/">▶ Jogar</a>
+          <button class="btn btn-fantasma" type="button" data-ranking-jogo="labirinto-online">🏆 Ranking</button>
         </div>
       </div>
     </article>

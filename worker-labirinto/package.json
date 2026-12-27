@@ -1,0 +1,1 @@
+{"description":"Servidor de sala multiplayer do Labirinto Online (JogosDaqui): Cloudflare Worker + Durable Object SQLite-backed, plano grátis.","devDependencies":{"wrangler":"^4.0.0"},"name":"jogosdaqui-labirinto","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev"},"type":"module"}

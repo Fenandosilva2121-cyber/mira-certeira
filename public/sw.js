@@ -1,8 +1,10 @@
 // Service worker do portal JogosDaqui: guarda o catálogo e os jogos pra
 // abrir rápido/instalar. A API (/api/) nunca é cacheada — conta e ranking
-// sempre vêm do servidor. A biblioteca Three.js (CDN, Floresta Aberta)
-// entra no cache em runtime na primeira visita com rede.
-const CACHE = "jogosdaqui-v2";
+// sempre vêm do servidor. O WebSocket do Labirinto Online também não passa
+// por aqui (service worker só intercepta HTTP). A biblioteca Three.js
+// (CDN, Floresta Aberta e Labirinto Online) entra no cache em runtime na
+// primeira visita com rede.
+const CACHE = "jogosdaqui-v3";
 const ARQUIVOS = [
   "/", "/index.html", "/portal.css", "/portal.js",
   "/shared/conta.css", "/shared/conta.js",
@@ -13,6 +15,9 @@ const ARQUIVOS = [
   "/jogos/velocidade-maxima/styles.css", "/jogos/velocidade-maxima/game.js",
   "/jogos/floresta-aberta/", "/jogos/floresta-aberta/index.html",
   "/jogos/floresta-aberta/styles.css", "/jogos/floresta-aberta/game.js",
+  "/jogos/labirinto-online/", "/jogos/labirinto-online/index.html",
+  "/jogos/labirinto-online/styles.css", "/jogos/labirinto-online/game.js",
+  "/jogos/labirinto-online/labirinto.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
 ];
 

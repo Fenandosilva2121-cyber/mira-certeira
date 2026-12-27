@@ -5,7 +5,8 @@ Portal de jogos estilo loja: **vários jogos num link só**, com **conta
 conta; quem faz login envia a pontuação pro ranking daquele jogo.
 
 Stack grátis, sem cartão: **Cloudflare Pages** (hospedagem + API em Pages
-Functions) + **Neon** (banco Postgres).
+Functions) + **Neon** (banco Postgres) + **Cloudflare Worker com Durable
+Object** (servidor de sala multiplayer do Labirinto Online).
 
 ## Jogos
 
@@ -14,9 +15,10 @@ Functions) + **Neon** (banco Postgres).
 | 🎯 Mira Certeira (tiro, Velho Oeste) | `/jogos/mira-certeira/` | `mira-certeira` |
 | 🏎️ Velocidade Máxima (corrida pseudo-3D) | `/jogos/velocidade-maxima/` | `velocidade-maxima` |
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
+| 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
 
-O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura) e cards
-com capa desenhada em SVG. Nos três jogos o fluxo é o mesmo: entrada em pé
+O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
+e cards com capa desenhada em SVG. Nos quatro jogos o fluxo é o mesmo: entrada em pé
 com **Jogar sem conta / Criar conta / Entrar**, e o pedido pra virar o
 celular de lado só aparece depois de tocar em Jogar.
 
@@ -31,6 +33,32 @@ Controles: joystick virtual + arrastar pra olhar + botões correr/pular/ação
 no celular; WASD + mouse no PC. Qualidade adaptativa (Automática/Alta/
 Baixa na pausa): em aparelho fraco reduz resolução e desliga sombras, e se
 o FPS cair o modo Automático reduz sozinho.
+
+**Labirinto Online** é a corrida multiplayer em tempo real: labirinto 3D
+25×25 células gerado por seed (o servidor de sala sorteia a seed de cada
+corrida e todos geram o mesmo labirinto — o código de geração é idêntico
+no cliente e no servidor, `labirinto.js`). Sala pública automática (até
+20 jogadores; se lotar, cai na próxima) ou sala privada por código de 5
+letras. Lobby com lista de jogadores e botão Pronto: com 2+ todos prontos,
+contagem de 3s e largada junta; sozinho, corrida contra o relógio com 3
+robôs locais 🤖 (marcados no HUD, não contam pra colocação oficial).
+Personagens visíveis um ao outro com nome flutuante e interpolação,
+posição estimada ao vivo (distância restante pelo caminho), minimapa
+parcial (só arredores revelados), portal de saída brilhante com feixe de
+luz, pódio no fim e botão correr de novo (nova seed). Depois que o 1º
+chega, os outros têm 1 minuto; teto de 10 min por corrida. O servidor
+valida movimento (velocidade máxima, sem atravessar parede, chegada só na
+célula de saída). Entrada em pé com nome do jogador (pré-preenchido se
+logado) e escolha de sala; virar de lado só na corrida — e o online não
+pausa, a tela de virar avisa.
+
+**Pontos do Labirinto Online** (recalculados no servidor do portal):
+base pela colocação (1º=5000, 2º=4200, 3º=3600, 4º=3100, 5º=2700,
+6º=2400, 7º=2150, 8º=1950, 9º=1800, 10º=1650, depois −100 por posição,
+piso 600; corrida solo vale base fixa de 2500) + 10 pontos por segundo
+abaixo de 150s (teto 1200). Mapeamento nas colunas de `scores`:
+`wave` = colocação, `shots` = jogadores na corrida, `hits` = 1 (chegou),
+`headshots` = 1 se venceu com adversários, `kills` = jogadores vencidos.
 
 **Pontos da corrida** (recalculados e validados no servidor):
 base pela posição final (P1=5000, P2=4200, P3=3600, P4=3000, P5=2500,
@@ -54,8 +82,12 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
 
 - `public/index.html`, `portal.css`, `portal.js` — catálogo do portal
 - `public/jogos/<slug>/` — cada jogo (HTML/CSS/JS; Mira Certeira e
-  Velocidade Máxima em canvas sem assets externos, Floresta Aberta em
-  Three.js via CDN)
+  Velocidade Máxima em canvas sem assets externos, Floresta Aberta e
+  Labirinto Online em Three.js via CDN)
+- `worker-labirinto/` — servidor de sala do Labirinto Online (Worker +
+  Durable Object SQLite-backed, WebSocket Hibernation): `src/index.js`
+  (transporte/rotas), `src/sala.js` (lógica da sala, testável em Node),
+  `src/labirinto.js` (geração determinística, cópia idêntica à do cliente)
 - `public/shared/conta.js` + `conta.css` — conta única, modais de
   login/cadastro e ranking por jogo, compartilhados por todas as páginas
 - `public/manifest.webmanifest`, `sw.js`, `icons/` — PWA do portal
@@ -66,6 +98,7 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
 - `schema.sql` — tabelas `users` e `scores` (com `scores.game`) pra banco novo
 - `migration-jogosdaqui.sql` — migração idempotente pro banco que já existe
 - `migration-floresta-aberta.sql` — idem, libera o slug `floresta-aberta`
+- `migration-labirinto-online.sql` — idem, libera o slug `labirinto-online`
 - `tests/` — testes do que roda sem banco (`npm test`)
 
 ## API
@@ -108,11 +141,13 @@ com build `npm install` e output `public`:
      `mira-certeira`, a whitelist de slugs, os índices por jogo e solta a
      trava antiga `kills <= hits` (na corrida, `kills` guarda
      ultrapassagens). É idempotente e não apaga nada.
-   - Banco **do portal já no ar** (dois jogos): antes de publicar o
-     terceiro jogo, rode o `migration-floresta-aberta.sql` — ele recria a
-     constraint `scores_game_check` incluindo `floresta-aberta`.
-     Idempotente, não apaga nada. **Ordem importa:** migração primeiro,
-     deploy do código depois.
+   - Banco **do portal já no ar**: antes de publicar um jogo novo, rode a
+     migração dele (`migration-floresta-aberta.sql`,
+     `migration-labirinto-online.sql`) — ela recria a constraint
+     `scores_game_check` incluindo o slug novo. Idempotente, não apaga
+     nada. **Ordem importa:** migração primeiro, deploy do código depois.
+     (Se o código subir antes, o jogo fica jogável e o ranking dele mostra
+     “ainda sendo ativado”, sem erro técnico.)
 2. **Projeto `jogosdaqui`** (link novo do portal): Pages ligado a este
    repositório, variáveis `DATABASE_URL` e `JWT_SECRET` em Production e
    Preview.
@@ -124,6 +159,33 @@ com build `npm install` e output `public`:
 
 Nenhum valor secreto fica no código nem neste README — só nas variáveis da
 Cloudflare (e no `.dev.vars` local, fora do Git).
+
+### Publicar o servidor de sala (Labirinto Online)
+
+O multiplayer precisa de um servidor de sala sempre disponível — é o
+Worker em `worker-labirinto/` (Durable Object SQLite-backed + WebSocket
+Hibernation, plano grátis da Cloudflare, sem cartão e sem segredos):
+
+1. Na Cloudflare, crie um **Worker ligado a este repositório** (integração
+   Git) com **root directory `worker-labirinto`** e comando de deploy
+   **`npx wrangler deploy`**. O `worker-labirinto/wrangler.toml` já traz
+   nome (`jogosdaqui-labirinto`), binding `SALAS` e a migração
+   `new_sqlite_classes`.
+2. Anote a URL publicada (algo como
+   `https://jogosdaqui-labirinto.<seu-subdomínio>.workers.dev`) e troque a
+   constante **`SERVIDOR`** no topo de
+   `public/jogos/labirinto-online/game.js` (hoje ela está com o
+   placeholder `SEU-SUBDOMINIO`; enquanto isso o jogo mostra erro amigável
+   de conexão). Depois publique o portal de novo.
+3. Teste `GET /saude` na URL do Worker (responde `{"ok":true}`) e entre
+   numa sala pública com dois aparelhos.
+
+Limites do plano grátis que importam aqui: Durable Objects têm cota
+diária de requisições/duração (mensagens WebSocket recebidas contam
+20:1) — a Hibernation API faz sala ociosa não gastar duração, e o cliente
+manda posição ~12×/s só enquanto anda, então dezenas de jogadores
+simultâneos cabem com folga no começo. Se um dia estourar, o passo
+seguinte é o Workers Paid (US$ 5/mês) — decisão do dono, nunca automática.
 
 ## Adicionar um jogo novo
 

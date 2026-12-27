@@ -1,0 +1,17 @@
+# Servidor de sala do Labirinto Online (JogosDaqui).
+# Publicação: integração Git da Cloudflare Workers com
+#   root directory: worker-labirinto
+#   build/deploy command: npx wrangler deploy
+# Plano grátis, sem cartão: Durable Objects SQLite-backed + WebSocket
+# Hibernation. Nenhum segredo é necessário neste Worker.
+name = "jogosdaqui-labirinto"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "SalaLabirinto"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SalaLabirinto"]
