@@ -4,7 +4,7 @@
 // a cota diária. A lógica do jogo fica em sala.js; aqui é só transporte.
 // Worker separado do Labirinto Online: um não derruba o outro.
 
-import { LogicaSalaTiro, resolverCenarioSala } from "./sala.js";
+import { LogicaSalaTiro, resolverCenarioSala, salaPrivada } from "./sala.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -63,6 +63,8 @@ export class SalaTiro {
       if (salvo) {
         Object.assign(this.sala, {
           cenario: salvo.cenario || "predio", // salas antigas são do prédio
+          privada: !!salvo.privada, // sala criada: só link/código, sem robôs
+          tempoRestanteMs: salvo.tempoRestanteMs ?? null,
           fase: salvo.fase, partidaInicio: salvo.partidaInicio,
           fimEm: salvo.fimEm, reiniciaEm: salvo.reiniciaEm,
           resultados: salvo.resultados || [],
@@ -98,7 +100,7 @@ export class SalaTiro {
   async persistir() {
     const s = this.sala;
     await this.ctx.storage.put("estado", {
-      cenario: s.cenario,
+      cenario: s.cenario, privada: s.privada, tempoRestanteMs: s.tempoRestanteMs,
       fase: s.fase, partidaInicio: s.partidaInicio, fimEm: s.fimEm,
       reiniciaEm: s.reiniciaEm, resultados: s.resultados,
       contadorRobo: s.contadorRobo,
@@ -144,6 +146,9 @@ export class SalaTiro {
       nomeSala, url.searchParams.get("cenario"),
       this.sala.humanos().length > 0, this.sala.cenario);
     this.sala.definirCenario(cenario);
+    // Privada é pelo nome da sala: codigo-* (link/código) nunca tem
+    // robô; publica* continua completando com robôs.
+    this.sala.definirPrivada(salaPrivada(nomeSala));
     const par = new WebSocketPair();
     const [cliente, servidor] = Object.values(par);
     const id = crypto.randomUUID();

@@ -85,7 +85,13 @@ código. No menu de pausa, “Compartilhar link da sala” manda de novo sem
 sair da partida. Por baixo é a mesma sala com código do servidor; se
 todo mundo sair, o link continua valendo e quem abrir recria a sala no
 mesmo cenário. Link inválido ou sala lotada mostram mensagem clara com
-caminho pra sala pública. Ranking é o mesmo pros dois cenários. Gráficos "ultra" dentro do que um jogo de navegador no celular
+caminho pra sala pública. **Sala criada/código é privada e sem robôs**
+(pedido de 27/12/2026, 22:47): só entra quem recebeu o link/código; o
+servidor garante pela nome da sala (`codigo-*` nunca spawna robô, nem
+recriada pelo link). Sozinho, o criador espera andando pelo cenário com
+aviso “⏳ Aguardando amigos…” e botão de compartilhar, sem cronômetro; a
+partida só começa com o 2º humano e, se voltar a ficar 1 só, o
+cronômetro pausa (placar intacto) e retoma quando outro amigo entrar. Ranking é o mesmo pros dois cenários. Gráficos "ultra" dentro do que um jogo de navegador no celular
 aguenta: materiais PBR com texturas procedurais em alta resolução
 (cor + normal + rugosidade gerados em canvas), reflexo de ambiente da
 cidade noturna (PMREM) em vidro/metal/piso polido, fachada de vidro de
@@ -105,8 +111,9 @@ se cair), **Ultra ✨** (máximo, com guarda de FPS contra travar),
 escalam por nível. Sala pública (até 12) ou código de 5 letras, partida mata-mata:
 primeiro a **15 abates** ou quem liderar em **5 minutos**; morte e
 renascimento em 3s com escudo de nascimento, placar ao vivo, pódio e
-jogar de novo. Sozinho ou com pouca gente, robôs 🤖 marcados completam
-até 6 combatentes e saem conforme humanos entram. Controles: joystick
+jogar de novo. Na **sala pública**, sozinho ou com pouca gente, robôs 🤖
+marcados completam até 6 combatentes e saem conforme humanos entram;
+na sala criada/código, nada de robô — só quem entrou pelo link/código. Controles: joystick
 esquerdo anda em todas as direções (frente, ré e strafe) sem virar a
 câmera, arrastar à direita mira, botões grandes e rotulados de
 **ATIRAR** (segurar), **⬆️ PULAR**, **RECARREGAR** e **🏃 CORRER**

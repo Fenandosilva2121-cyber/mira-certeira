@@ -512,7 +512,7 @@ test("sala de tiro: meta de abates encerra, pódio e jogar de novo", () => {
 
 // ---------- Tiro no Prédio: cenário Favela ----------
 import * as Favela from "../worker-tiro/src/favela.js";
-import { resolverCenarioSala } from "../worker-tiro/src/sala.js";
+import { resolverCenarioSala, salaPrivada } from "../worker-tiro/src/sala.js";
 
 test("favela: nascimentos livres, mapa conectado e escadarias sobem", () => {
   for (const s of Favela.NASCIMENTOS)
@@ -859,14 +859,20 @@ test("criar sala: link gerado abre na mesma sala e cenário, sem código", () =>
     assert.equal(resolverCenarioSala(nomeSala, convite.cenario, false, "predio"), cenario);
     const outro = cenario === "favela" ? "predio" : "favela";
     assert.equal(resolverCenarioSala(nomeSala, outro, true, cenario), cenario);
-    // Criador e amigo pelo link caem na MESMA sala lógica.
-    const { sala } = salaTiroDeTeste({ cenario });
+    // Criador e amigo pelo link caem na MESMA sala lógica, privada:
+    // só quem tem o link, ZERO robôs (pedido do Fernando 22:47).
+    assert.equal(salaPrivada(nomeSala), true);
+    const { sala } = salaTiroDeTeste({ cenario, privada: true });
     assert.ok(sala.entrar("criador", "Fernando").ok);
+    assert.equal(sala.aguardando, true, "sozinho espera, sem partida");
+    assert.equal(sala.partidaInicio, null);
     assert.ok(sala.entrar("amigo", "Amigo do link").ok);
     assert.equal(sala.humanos().length, 2);
     assert.equal(sala.cenario, cenario);
+    assert.equal(sala.aguardando, false, "2º humano começa a partida");
+    assert.ok(sala.partidaInicio);
     const robos = [...sala.jogadores.values()].filter((j) => j.robo);
-    assert.equal(robos.length, 4, "robôs completam até 6 e saem com amigos");
+    assert.equal(robos.length, 0, "sala criada nunca tem robô");
   }
   // Link antigo sem cenário continua válido (servidor decide).
   assert.deepEqual(interpretarLinkSala("?sala=ABCDE"),
@@ -890,6 +896,74 @@ test("criar sala: link gerado abre na mesma sala e cenário, sem código", () =>
     assert.ok(html.includes(trecho), `entrada tem ${trecho}`);
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.ok(sw.includes("/jogos/tiro-no-predio/sala-link.js"), "SW pré-cacheia sala-link.js");
+});
+
+test("sala privada sem robôs: espera, pausa e retoma; pública completa", () => {
+  const t0 = 9_000_000;
+  const robosDe = (sala) => [...sala.jogadores.values()].filter((j) => j.robo).length;
+  // Nome da sala decide: publica* tem robô, codigo-* nunca.
+  assert.equal(salaPrivada("publica"), false);
+  assert.equal(salaPrivada("publica-2"), false);
+  assert.equal(salaPrivada("publica-favela"), false);
+  assert.equal(salaPrivada("codigo-abcde"), true);
+
+  const { sala, mensagens } = salaTiroDeTeste({ privada: true, cenario: "favela" });
+  sala.entrar("a", "Fernando", t0);
+  assert.equal(robosDe(sala), 0, "criador sozinho: nada de robô");
+  assert.equal(sala.estado().aguardando, true);
+  assert.equal(sala.estado().privada, true);
+  // Cronômetro não corre esperando: tick bem depois não encerra nada.
+  sala.tick(t0 + 600_000);
+  assert.equal(sala.fase, "jogando");
+  assert.equal(sala.partidaInicio, null);
+  assert.equal(sala.jogadores.get("a").vivo, true, "pode andar esperando");
+
+  // Segundo humano pelo link: partida começa, continua sem robô.
+  sala.entrar("b", "Amigo", t0 + 601_000);
+  assert.equal(robosDe(sala), 0);
+  assert.equal(sala.partidaInicio, t0 + 601_000);
+  sala.entrar("c", "Outro amigo", t0 + 602_000);
+  assert.equal(robosDe(sala), 0, "3 humanos: ainda zero robôs");
+
+  // Ficou 1 só no meio: pausa o cronômetro, não encerra a sala.
+  sala.jogadores.get("a").abates = 3;
+  sala.sair("b", t0 + 661_000);
+  sala.sair("c", t0 + 661_000);
+  assert.equal(sala.aguardando, true);
+  assert.equal(sala.partidaInicio, null);
+  assert.ok(sala.tempoRestanteMs > 230_000 && sala.tempoRestanteMs <= 240_000,
+    `restante pausado ~240s, veio ${sala.tempoRestanteMs}`);
+  sala.tick(t0 + 1_200_000);
+  assert.equal(sala.fase, "jogando", "esperando não encerra sozinha");
+
+  // Amigo volta: retoma de onde pausou, placar intacto, sem robô.
+  sala.entrar("d", "Amigo de volta", t0 + 1_201_000);
+  assert.equal(robosDe(sala), 0);
+  assert.equal(sala.aguardando, false);
+  assert.equal(sala.jogadores.get("a").abates, 3, "placar preservado na pausa");
+  const termina = sala.estado().terminaEm;
+  assert.ok(termina - (t0 + 1_201_000) > 230_000, "cronômetro retomou do restante");
+  assert.ok(mensagens.some((m) => m.msg.tipo === "partida-retomou"));
+
+  // Esvaziou e o link recria: continua privada, sem robô, esperando.
+  sala.sair("a", t0 + 1_202_000);
+  sala.sair("d", t0 + 1_202_000);
+  assert.equal(sala.jogadores.size, 0);
+  sala.entrar("e", "Quem abriu o link", t0 + 1_300_000);
+  assert.equal(robosDe(sala), 0, "recriada pelo link: nada de robô");
+  assert.equal(sala.aguardando, true);
+
+  // Pública continua completando com robôs como antes.
+  const { sala: publica } = salaTiroDeTeste({ privada: false });
+  publica.entrar("solo", "Sozinho na pública", t0);
+  assert.equal(robosDe(publica), 5, "pública completa até 6 com robôs");
+  assert.equal(publica.aguardando, false);
+  assert.ok(publica.partidaInicio);
+  // Textos da tela deixam a regra explícita.
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("só entra quem tem o link, sem robôs"));
+  assert.ok(html.includes('id="espera-sala"'));
+  assert.ok(html.includes("Aguardando amigos"));
 });
 
 test("upgrade visual referência: HUD moderno sem mexer nos controles", () => {

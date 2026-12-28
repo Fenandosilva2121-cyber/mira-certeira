@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tiro no Prédio — FPS online em primeira pessoa | JogosDaqui</title>
-<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública, crie sua sala e mande o link pros amigos, robôs quando está sozinho, ranking no JogosDaqui.">
+<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública com robôs, ou crie sua sala privada e mande o link pros amigos — só entra quem tem o link, sem robôs. Ranking no JogosDaqui.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -70,6 +70,12 @@
     <div id="municao" class="municao oculto"><span class="municao-arma">JD-15</span><strong id="municao-num">30</strong><small>| ∞</small><span id="recarregando" class="oculto">RECARREGANDO…</span></div>
     <div id="killfeed" class="killfeed" aria-live="polite"></div>
     <div id="banner" class="banner oculto" role="status"></div>
+    <div id="espera-sala" class="espera-sala oculto" role="status">
+      <strong>⏳ Aguardando amigos…</strong>
+      <span>Sala privada, só quem tem o link — sem robôs. Ande pelo cenário
+        enquanto espera: a partida começa quando entrar o segundo jogador.</span>
+      <button id="btn-espera-compartilhar" class="btn btn-escolha" type="button">📲 Compartilhar link da sala</button>
+    </div>
     <div id="toast" class="toast oculto" role="status"></div>
     <div id="dicas" class="dicas oculto" aria-hidden="true">
       <span id="dica-joystick" class="dica dica-esq">🕹️ Joystick anda pra todo lado · escada sobe andando</span>
@@ -142,15 +148,15 @@
       <div id="salas-modo" class="salas salas-modo" role="radiogroup" aria-label="Escolha a sala">
         <button class="sala-opcao selecionado" type="button" data-sala="publica" role="radio" aria-checked="true">
           <span class="sala-icone">🌎</span><strong>Sala pública</strong>
-          <small>Entra direto na partida com quem estiver jogando (até 12).</small>
+          <small>Entra direto na partida com quem estiver jogando (até 12). Robôs completam se tiver pouca gente.</small>
         </button>
         <button class="sala-opcao" type="button" data-sala="criar" role="radio" aria-checked="false">
           <span class="sala-icone">👥</span><strong>Criar sala</strong>
-          <small>Escolha o cenário, gere o link e mande pros amigos.</small>
+          <small>Sala privada: só entra quem tem o link, sem robôs. Escolha o cenário e mande pros amigos.</small>
         </button>
         <button class="sala-opcao" type="button" data-sala="privada" role="radio" aria-checked="false">
           <span class="sala-icone">🔑</span><strong>Sala com amigos</strong>
-          <small>Código de 5 letras só pra sua turma.</small>
+          <small>Código de 5 letras só pra sua turma. Privada, sem robôs.</small>
         </button>
       </div>
       <div id="linha-codigo" class="linha-codigo oculto">
@@ -161,8 +167,10 @@
       <div id="sala-criada" class="sala-criada oculto">
         <strong id="sala-criada-titulo">🎉 Sua sala está pronta!</strong>
         <p>Mande o link pros amigos: quem abrir entra direto na sua sala,
-          sem digitar código. Se todo mundo sair, o link continua valendo —
-          quem abrir recria a sala no mesmo cenário.</p>
+          sem digitar código. É <strong>sala privada — só quem tem o link,
+          sem robôs</strong>: a partida começa quando entrar o segundo jogador.
+          Se todo mundo sair, o link continua valendo — quem abrir recria a
+          sala no mesmo cenário.</p>
         <input id="in-link-sala" type="text" readonly aria-label="Link da sua sala">
         <div class="linha-botoes">
           <button id="btn-copiar-link" class="btn btn-escolha" type="button">📋 Copiar link</button>
@@ -177,7 +185,8 @@
         <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
       </div>
       <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
-        <strong>ranking</strong> e fica salva. Sozinho na sala? Robôs 🤖 entram pra partida não ficar vazia.</p>
+        <strong>ranking</strong> e fica salva. Na sala pública, robôs 🤖 completam se tiver pouca gente;
+        na sala criada, só entra quem tem o link — <strong>sem robôs</strong>.</p>
       <p id="erro-servidor" class="erro oculto"></p>
       <button id="btn-ir-publica" class="btn btn-escolha oculto" type="button">🌎 Ir pra sala pública</button>
       <p id="erro-3d" class="erro oculto">⚠️ Não consegui carregar o motor 3D (Three.js).

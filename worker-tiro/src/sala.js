@@ -6,8 +6,11 @@
 // traça o raio do tiro contra o mapa do cenário (predio.js ou
 // favela.js, mesmo mapa do
 // cliente) e contra os jogadores, e decide dano, morte e renascimento.
-// Robôs 🤖 completam a sala quando há poucos humanos e saem conforme
-// gente de verdade entra.
+// Robôs 🤖 completam SÓ a sala pública quando há poucos humanos e saem
+// conforme gente de verdade entra. Sala criada (link/código) é privada:
+// só entra quem recebeu o link/código, NUNCA tem robô, e a partida só
+// começa com pelo menos 2 humanos (sozinho, o criador espera andando
+// pelo cenário, sem cronômetro correndo).
 
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
@@ -21,6 +24,14 @@ export const cenarioValido = (c) => (c === "favela" ? "favela" : "predio");
 // favela é publica-favela(-2…). Sala com código nasce no cenário de quem
 // criou (query ?cenario=) e quem entra depois cai no mesmo cenário —
 // o servidor decide e informa no bem-vindo/estado.
+// Sala pública é só a publica(-N)/publica-favela(-N); qualquer outra
+// (codigo-XXXXX do link/código) é privada, sem robôs.
+export function salaPrivada(nomeSala) {
+  const nome = String(nomeSala || "");
+  return !(nome === "publica" || nome.startsWith("publica-") ||
+           nome === "publica-favela" || nome.startsWith("publica-favela-"));
+}
+
 export function resolverCenarioSala(nomeSala, cenarioPedido, ocupada, cenarioAtual) {
   const nome = String(nomeSala || "");
   if (nome === "publica-favela" || nome.startsWith("publica-favela-")) return "favela";
@@ -53,8 +64,10 @@ const NOMES_ROBOS = ["🤖 Robô Zé", "🤖 Robô Bia", "🤖 Robô Rafa", "�
 const dist2d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class LogicaSalaTiro {
-  constructor({ enviar, aleatorio, metaAbates, duracaoMs, cenario } = {}) {
+  constructor({ enviar, aleatorio, metaAbates, duracaoMs, cenario, privada } = {}) {
     this.cenario = cenarioValido(cenario);
+    this.privada = !!privada;            // sala criada: só link/código, sem robôs
+    this.tempoRestanteMs = null;         // cronômetro pausado (privada com 1 humano)
     this.enviar = enviar || (() => {});
     this.aleatorio = aleatorio || Math.random;
     this.metaAbates = metaAbates || META_ABATES;
@@ -83,6 +96,7 @@ export class LogicaSalaTiro {
       this.jogadores.clear();
       this.fase = "jogando";
       this.partidaInicio = null;
+      this.tempoRestanteMs = null;
       this.resultados = [];
       this.votosDenovo.clear();
     }
@@ -91,11 +105,63 @@ export class LogicaSalaTiro {
 
   transmitir(msg) { this.enviar("*", msg); }
   humanos() { return [...this.jogadores.values()].filter((j) => !j.robo); }
+  // Privada esperando o segundo humano: sem partida, sem cronômetro.
+  get aguardando() {
+    return this.privada && this.fase === "jogando" && !this.partidaInicio;
+  }
+
+  // Marca a sala como privada/pública (o transporte sabe pelo nome).
+  // Virar privada no meio (sala antiga restaurada) tira os robôs e
+  // pausa o cronômetro se sobrou 1 humano só.
+  definirPrivada(privada, agora = Date.now()) {
+    this.privada = !!privada;
+    this.ajustarRobos(agora);
+    if (this.privada && this.humanos().length < 2) this.pausarPartida(agora);
+    return this.privada;
+  }
+
+  // Pausa o cronômetro guardando o tempo que falta; a sala continua
+  // aberta e quem ficou pode andar pelo cenário esperando.
+  pausarPartida(agora) {
+    if (this.fase === "fim") {
+      // Pódio com 1 humano só na privada: volta pra espera, sem
+      // reiniciar partida sozinha.
+      this.fase = "jogando";
+      this.partidaInicio = null;
+      this.tempoRestanteMs = null;
+      this.fimEm = null;
+      this.reiniciaEm = null;
+      this.resultados = [];
+      this.votosDenovo.clear();
+      for (const j of this.humanos()) {
+        j.abates = 0; j.mortes = 0; j.tiros = 0; j.acertos = 0; j.headshots = 0;
+        if (!j.vivo) this.nascer(j, agora);
+      }
+      return;
+    }
+    if (!this.partidaInicio) return;
+    this.tempoRestanteMs = Math.max(0,
+      this.duracaoMs - (agora - this.partidaInicio));
+    this.partidaInicio = null;
+  }
+
+  retomarPartida(agora) {
+    const restante = this.tempoRestanteMs ?? this.duracaoMs;
+    this.tempoRestanteMs = null;
+    this.partidaInicio = agora - (this.duracaoMs - restante);
+    this.transmitir({
+      tipo: "partida-retomou", partidaInicio: this.partidaInicio,
+      terminaEm: this.partidaInicio + this.duracaoMs,
+    });
+  }
 
   estado() {
     return {
       tipo: "estado",
       cenario: this.cenario,
+      privada: this.privada,
+      aguardando: this.aguardando,
+      humanos: this.humanos().length,
       fase: this.fase,
       meta: this.metaAbates,
       partidaInicio: this.partidaInicio,
@@ -143,7 +209,27 @@ export class LogicaSalaTiro {
     const limpo = String(nome || "").trim().replace(/\s+/g, " ").slice(0, 24) || "Jogador";
     const j = this.novoJogador(id, limpo, false, agora);
     this.jogadores.set(id, j);
-    if (!this.partidaInicio || this.humanos().length === 1 && this.fase === "jogando" &&
+    if (this.privada) {
+      const humanos = this.humanos().length;
+      if (humanos < 2) {
+        // Sozinho na sala criada: espera andando pelo cenário, sem
+        // robô e sem cronômetro — a partida só nasce com o 2º humano.
+        this.fase = "jogando";
+        this.partidaInicio = null;
+        this.tempoRestanteMs = null;
+        this.nascer(j, agora);
+      } else if (this.fase === "jogando" && !this.partidaInicio) {
+        if (this.tempoRestanteMs != null) {
+          // Voltou a ter 2 humanos: retoma de onde pausou, placar intacto.
+          this.nascer(j, agora);
+          this.retomarPartida(agora);
+        } else {
+          this.iniciarPartida(agora);
+        }
+      } else if (this.fase === "jogando") {
+        this.nascer(j, agora);
+      }
+    } else if (!this.partidaInicio || this.humanos().length === 1 && this.fase === "jogando" &&
         agora - (this.partidaInicio || 0) > this.duracaoMs) {
       this.iniciarPartida(agora);
     } else if (this.fase === "jogando") {
@@ -159,22 +245,31 @@ export class LogicaSalaTiro {
     if (!this.jogadores.delete(id)) return;
     this.votosDenovo.delete(id);
     if (this.humanos().length === 0) {
-      // Sala vazia: limpa tudo pra próxima turma começar do zero.
+      // Sala vazia: limpa tudo pra próxima turma começar do zero. Na
+      // privada o link continua valendo e recria a sala — continua
+      // privada e sem robôs, porque a regra mora no nome da sala.
       this.jogadores.clear();
       this.fase = "jogando";
       this.partidaInicio = null;
+      this.tempoRestanteMs = null;
+      this.fimEm = null;
+      this.reiniciaEm = null;
       this.resultados = [];
       this.votosDenovo.clear();
       return;
     }
+    if (this.privada && this.humanos().length < 2)
+      this.pausarPartida(agora); // ficou 1 só: espera, sem encerrar a sala
     this.ajustarRobos(agora);
     this.anunciarEstado();
   }
 
-  // Robôs completam até TOTAL_COM_ROBOS combatentes; humano entra, robô sai.
+  // Robôs completam até TOTAL_COM_ROBOS combatentes SÓ na sala pública;
+  // humano entra, robô sai. Sala privada (criada): zero robôs, sempre —
+  // só quem entrou pelo link/código.
   ajustarRobos(agora) {
     const humanos = this.humanos().length;
-    const desejados = humanos === 0 ? 0
+    const desejados = this.privada || humanos === 0 ? 0
       : Math.max(0, Math.min(NOMES_ROBOS.length, TOTAL_COM_ROBOS - humanos));
     const robos = [...this.jogadores.values()].filter((j) => j.robo);
     for (let i = robos.length; i < desejados; i++) {
@@ -214,6 +309,7 @@ export class LogicaSalaTiro {
   iniciarPartida(agora) {
     this.fase = "jogando";
     this.partidaInicio = agora;
+    this.tempoRestanteMs = null;
     this.fimEm = null;
     this.reiniciaEm = null;
     this.resultados = [];
@@ -240,7 +336,7 @@ export class LogicaSalaTiro {
       abates: j.abates, mortes: j.mortes, tiros: j.tiros,
       acertos: j.acertos, headshots: j.headshots,
       jogadores: lista.length,
-      duracaoSec: Math.max(0, Math.round((agora - Math.max(this.partidaInicio, j.entrouEm)) / 1000)),
+      duracaoSec: Math.max(0, Math.round((agora - Math.max(this.partidaInicio || agora, j.entrouEm)) / 1000)),
     }));
     this.anunciarEstado();
   }
@@ -384,14 +480,20 @@ export class LogicaSalaTiro {
     const dt = this.ultimoTick ? Math.min(0.5, (agora - this.ultimoTick) / 1000) : 0;
     this.ultimoTick = agora;
     if (this.fase === "fim") {
+      if (this.privada && this.humanos().length < 2) {
+        this.pausarPartida(agora); // pódio sozinho vira espera
+        this.anunciarEstado();
+        return;
+      }
       if (this.reiniciaEm && agora >= this.reiniciaEm && this.humanos().length) {
         this.ajustarRobos(agora);
         this.iniciarPartida(agora);
       }
       return;
     }
-    if (!this.partidaInicio) return;
-    if (agora - this.partidaInicio >= this.duracaoMs) {
+    // Aguardando na privada (sem partidaInicio): recarga, renascimento e
+    // snapshots continuam, mas cronômetro e robôs não existem.
+    if (this.partidaInicio && agora - this.partidaInicio >= this.duracaoMs) {
       this.encerrarPartida(agora);
       return;
     }

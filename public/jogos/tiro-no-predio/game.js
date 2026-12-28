@@ -54,6 +54,8 @@ let fase = "inicio";              // inicio | jogando | fim
 let jogadores = [];               // lista pública do servidor
 let meta = 15;
 let terminaEm = null;
+let aguardandoAmigos = false;  // sala privada com 1 humano: sem partida ainda
+let salaPrivadaAtual = false;  // sala criada/código: só link, sem robôs
 let reiniciaEm = null;
 let resultados = [];
 let pontuacaoEnviada = false;
@@ -403,6 +405,9 @@ $("btn-entrar-sala-criada").addEventListener("click", () => {
 $("btn-compartilhar-sala").addEventListener("click", () => {
   if (linkSalaAtual) compartilharLinkSala(linkSalaAtual, cenarioAtual, null);
 });
+$("btn-espera-compartilhar").addEventListener("click", () => {
+  if (linkSalaAtual) compartilharLinkSala(linkSalaAtual, cenarioAtual, null);
+});
 function atualizarLinkSalaAtual() {
   const codigo = salaNome.startsWith("codigo-")
     ? salaNome.slice("codigo-".length).toUpperCase() : null;
@@ -444,6 +449,7 @@ function aplicarConviteDaUrl() {
   $("convite-titulo").textContent = `👥 Você foi convidado pra uma sala ${rotulo}!`;
   $("convite-texto").textContent =
     "Coloque seu nome e toque em Entrar na sala — sem código, direto pelo link. " +
+    "É sala privada: só quem tem o link, sem robôs. " +
     "O cenário já vem escolhido por quem criou a sala.";
   $("convite-sala").classList.remove("oculto");
   atualizarBotaoJogar();
@@ -613,6 +619,10 @@ function tratarMensagem(msg, nome) {
     case "correcao":
       eu.x = msg.x; eu.z = msg.z; eu.y = msg.y;
       break;
+    case "partida-retomou":
+      terminaEm = msg.terminaEm;
+      banner("▶️ Partida retomada! Boa caçada! 🎯", true, 2000);
+      break;
     case "partida-inicio":
       pontuacaoEnviada = false;
       voteiDenovo = false;
@@ -640,6 +650,10 @@ function aplicarEstado(msg) {
   jogadores = msg.jogadores || [];
   meta = msg.meta || meta;
   terminaEm = msg.terminaEm;
+  salaPrivadaAtual = !!msg.privada;
+  aguardandoAmigos = !!msg.aguardando;
+  $("espera-sala").classList.toggle("oculto", !aguardandoAmigos);
+  if (aguardandoAmigos) $("hud-tempo").textContent = "⏳";
   reiniciaEm = msg.reiniciaEm;
   resultados = msg.resultados || [];
   sincronizarRemotos();
@@ -840,7 +854,8 @@ function atualizarHud() {
   nivel.classList.toggle("baixa", eu.hp <= 34);
   $("hud-placar").textContent = `${eu.abates} · ${eu.mortes}`;
   $("hud-meus-abates").textContent = eu.abates;
-  $("hud-meta").textContent = `Meta: ${meta} abates`;
+  $("hud-meta").textContent = aguardandoAmigos
+    ? "Aguardando amigos…" : `Meta: ${meta} abates`;
   $("municao-num").textContent = eu.municao;
   // Segunda barra (azul, como na referência) = escudo de nascimento:
   // enche enquanto protege e esvazia quando acaba — sem mecânica nova.
@@ -4813,7 +4828,8 @@ function loop(agora) {
   atualizarEfeitos(dt, agora);
 
   if (fase === "jogando") {
-    if (terminaEm) $("hud-tempo").textContent = fmtTempo(terminaEm - Date.now());
+    if (aguardandoAmigos) $("hud-tempo").textContent = "⏳";
+    else if (terminaEm) $("hud-tempo").textContent = fmtTempo(terminaEm - Date.now());
     if (!eu.vivo && eu.renasceEm) {
       const resta = Math.max(0, Math.ceil((eu.renasceEm - Date.now()) / 1000));
       const el = $("banner");
