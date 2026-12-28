@@ -529,6 +529,37 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .cenario-favela.selecionado { background: linear-gradient(180deg, rgba(224,122,63,.95), rgba(150,72,32,.95)); }
 .cenarios .sala-icone { font-size: 2.5rem; }
 .cenarios strong { font-size: 1.12rem; }
+/* Cenário travado pelo link de convite: card escolhido continua aceso,
+   o outro apaga e nenhum dos dois responde ao toque. */
+.cenarios.travado .sala-opcao { cursor: default; }
+.cenarios.travado .sala-opcao:not(.selecionado) { opacity: .45; }
+
+/* Modos de sala: pública × criar sala (link) × código com amigos */
+.salas-modo { grid-template-columns: repeat(3, 1fr); }
+@media (orientation: portrait) and (max-width: 820px) {
+  .salas-modo { grid-template-columns: repeat(3, 1fr); }
+  .salas-modo .sala-icone { font-size: 1.7rem; }
+  .salas-modo strong { font-size: .88rem; }
+  .salas-modo small { font-size: .7rem; }
+}
+
+/* Convite por link e sala criada: caixa destacada na entrada em pé */
+.convite-sala, .sala-criada {
+  width: min(560px, 100%); display: flex; flex-direction: column;
+  align-items: center; gap: 9px; text-align: center;
+  background: rgba(13, 40, 24, .92); border: 2px solid var(--destaque);
+  border-radius: 16px; padding: 14px;
+  box-shadow: 0 0 0 2px rgba(255, 176, 46, .35), 0 10px 26px rgba(0,0,0,.45);
+}
+.convite-sala strong, .sala-criada > strong { font-size: 1.12rem; }
+.convite-sala p, .sala-criada p { color: var(--suave); font-size: .92rem; line-height: 1.45; }
+.sala-criada input {
+  font: inherit; font-size: .95rem; font-weight: 700; color: var(--texto);
+  background: rgba(18, 8, 46, .9); border: 2px solid var(--borda);
+  border-radius: 12px; padding: 11px 12px; width: 100%; text-align: center;
+}
+.sala-criada .linha-botoes .btn { flex: 1; min-width: 140px; }
+.sala-criada .btn-grande { width: 100%; }
 
 /* ---------- HUD clássico estilo CS 1.6 remasterizado ----------
    Radar verde circular em cima à esquerda, vida/munição grandes em

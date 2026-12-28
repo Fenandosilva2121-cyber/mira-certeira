@@ -8,6 +8,10 @@
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
 import { entradaMovimento as entradaPura, criarGestorToques } from "./controles.js";
+import {
+  CENARIOS_SALA, gerarLinkSala, interpretarLinkSala, nomeSalaDoCodigo,
+  normalizarCodigoSala, textoConviteSala,
+} from "./sala-link.js";
 
 const MAPAS = { predio: Predio, favela: Favela };
 const { CAIXAS, ANDAR_Y, OLHO } = Predio; // construção visual do prédio
@@ -38,7 +42,10 @@ let ws = null;
 let meuId = null;
 let salaNome = "publica";
 let salaRotulo = "🌎 Sala pública";
-let modoSala = "publica";
+let modoSala = "publica";         // publica | criar | privada | convite
+let conviteSala = null;           // { codigo, cenario } vindo do link
+let salaCriada = null;            // { codigo, cenario, link } gerada aqui
+let linkSalaAtual = null;         // link da sala em que estou (se privada)
 let cenarioEscolhido = "predio";  // card na tela de entrada
 let cenarioAtual = "predio";      // cenário da cena/sala atual
 const mapaAtual = () => MAPAS[cenarioAtual];
@@ -72,7 +79,7 @@ JogosDaquiConta.iniciar({
   aoMudarUsuario(u) {
     if (u && !$("in-nome-jogador").value.trim())
       $("in-nome-jogador").value = u.name;
-    $("btn-jogar").textContent = u ? "▶ Entrar na partida" : "▶ Jogar sem conta";
+    atualizarBotaoJogar();
   },
 });
 
@@ -224,7 +231,11 @@ async function pedirPaisagem() {
 
 // ---------- Escolha de cenário e de sala ----------
 function selecionarCenario(cenario, reconstruir = true) {
-  cenarioEscolhido = cenario === "favela" ? "favela" : "predio";
+  const novo = cenario === "favela" ? "favela" : "predio";
+  // Trocou o cenário depois de gerar o link: o link antigo não vale mais
+  // pra escolha nova, então some a caixa e ele cria de novo num toque.
+  if (salaCriada && novo !== salaCriada.cenario) invalidarSalaCriada();
+  cenarioEscolhido = novo;
   document.querySelectorAll("[data-cenario]").forEach((x) => {
     const ativo = x.dataset.cenario === cenarioEscolhido;
     x.classList.toggle("selecionado", ativo);
@@ -234,34 +245,209 @@ function selecionarCenario(cenario, reconstruir = true) {
     montarCena(cenarioEscolhido);
 }
 document.querySelectorAll("[data-cenario]").forEach((b) =>
-  b.addEventListener("click", () => selecionarCenario(b.dataset.cenario)));
+  b.addEventListener("click", () => {
+    if (modoSala === "convite") return; // cenário travado pelo link
+    selecionarCenario(b.dataset.cenario);
+  }));
 
 // ---------- Escolha de sala ----------
+function atualizarBotaoJogar() {
+  const btn = $("btn-jogar");
+  if (btn.disabled) return;
+  btn.textContent =
+    modoSala === "criar" ? "👥 Criar sala e gerar link"
+    : modoSala === "convite" ? "👥 Entrar na sala"
+    : JogosDaquiConta.usuario ? "▶ Entrar na partida"
+    : "▶ Jogar sem conta";
+}
+function selecionarModoSala(modo) {
+  modoSala = modo;
+  document.querySelectorAll("[data-sala]").forEach((x) => {
+    const ativo = x.dataset.sala === modo;
+    x.classList.toggle("selecionado", ativo);
+    x.setAttribute("aria-checked", ativo ? "true" : "false");
+  });
+  $("linha-codigo").classList.toggle("oculto", modo !== "privada");
+  if (modo !== "criar") $("sala-criada").classList.add("oculto");
+  else if (salaCriada) $("sala-criada").classList.remove("oculto");
+  atualizarBotaoJogar();
+}
 document.querySelectorAll("[data-sala]").forEach((b) =>
   b.addEventListener("click", () => {
-    modoSala = b.dataset.sala;
-    document.querySelectorAll("[data-sala]").forEach((x) => {
-      x.classList.toggle("selecionado", x === b);
-      x.setAttribute("aria-checked", x === b ? "true" : "false");
-    });
-    $("linha-codigo").classList.toggle("oculto", modoSala !== "privada");
+    selecionarModoSala(b.dataset.sala);
     if (modoSala === "privada" && !$("in-codigo").value) gerarCodigo();
   }));
-async function gerarCodigo() {
+async function sortearCodigo() {
   const letras = "ABCDEFGHJKMNPQRSTUVWXYZ";
   let codigo = "";
   try {
     const resp = await fetch(`${SERVIDOR}/codigo`);
     if (resp.ok) codigo = (await resp.json()).codigo || "";
   } catch { /* servidor fora: gera local, a sala nasce ao entrar */ }
-  if (!codigo)
+  if (!normalizarCodigoSala(codigo)) {
+    codigo = "";
     for (let i = 0; i < 5; i++) codigo += letras[Math.floor(Math.random() * letras.length)];
-  $("in-codigo").value = codigo;
+  }
+  return codigo;
+}
+async function gerarCodigo() {
+  $("in-codigo").value = await sortearCodigo();
 }
 $("btn-gerar-codigo").addEventListener("click", gerarCodigo);
 $("in-codigo").addEventListener("input", (e) => {
   e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
 });
+
+// Nome do jogador: lembra o último usado pra quem volta pelo link (ou
+// cria outra sala) entrar num toque, sem conta e sem digitar de novo.
+function nomeDoJogador(exigir = false) {
+  const nome = $("in-nome-jogador").value.trim() ||
+    JogosDaquiConta.usuario?.name || "";
+  if (!nome && exigir) {
+    mostrarErroServidor("✏️ Coloque <strong>seu nome no jogo</strong> primeiro — é assim que seus amigos vão te ver na sala.");
+    $("in-nome-jogador").focus();
+    return null;
+  }
+  const final = nome || "Jogador";
+  $("in-nome-jogador").value = final;
+  try { localStorage.setItem("jogosdaqui-tiro-nome", final); } catch { /* ok */ }
+  return final;
+}
+try {
+  const salvo = localStorage.getItem("jogosdaqui-tiro-nome");
+  if (salvo && !$("in-nome-jogador").value) $("in-nome-jogador").value = salvo;
+} catch { /* sem storage, digita de novo */ }
+
+// ---------- Criar sala com link ----------
+// Sem conta mesmo: nome + cenário escolhido -> código novo -> link que o
+// amigo abre e cai direto na sala, sem digitar código nenhum.
+function invalidarSalaCriada() {
+  salaCriada = null;
+  $("sala-criada").classList.add("oculto");
+  atualizarBotaoJogar();
+}
+async function criarSalaComLink() {
+  const nome = nomeDoJogador(true);
+  if (!nome) return;
+  const btn = $("btn-jogar");
+  btn.disabled = true;
+  btn.textContent = "Criando sua sala…";
+  const codigo = await sortearCodigo();
+  const link = gerarLinkSala(location.href, codigo, cenarioEscolhido);
+  btn.disabled = false;
+  atualizarBotaoJogar();
+  if (!link) {
+    mostrarErroServidor("😕 Não consegui gerar o link da sala agora. Tente de novo em instantes.");
+    return;
+  }
+  salaCriada = { codigo, cenario: cenarioEscolhido, link };
+  $("sala-criada-titulo").textContent =
+    `🎉 Sua sala ${CENARIOS_SALA[cenarioEscolhido].rotulo} está pronta, ${nome}!`;
+  $("in-link-sala").value = link;
+  $("sala-criada-aviso").textContent = "";
+  $("sala-criada").classList.remove("oculto");
+  $("sala-criada").scrollIntoView({ behavior: "smooth", block: "center" });
+  // A barra de endereço vira o link da sala: recarregar ou copiar dali
+  // também funciona, e o amigo cai no mesmo lugar.
+  try { history.replaceState(null, "", link); } catch { /* ok */ }
+}
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const campo = $("in-link-sala");
+    campo.focus();
+    campo.select();
+    try { return document.execCommand("copy"); } catch { return false; }
+  }
+}
+async function compartilharLinkSala(link, cenario, avisoEl) {
+  const texto = textoConviteSala(link, cenario);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Tiro no Prédio", text: texto, url: link });
+      return;
+    } catch (e) {
+      if (e?.name === "AbortError") return; // ele desistiu, sem insistir
+    }
+  }
+  const copiou = await copiarTexto(link);
+  const recado = copiou
+    ? "📋 Link copiado! Cole no WhatsApp e mande pros amigos."
+    : "Copie o link da caixinha acima e mande pros amigos.";
+  if (avisoEl) avisoEl.textContent = recado;
+  else toast(recado, 4000);
+}
+$("btn-copiar-link").addEventListener("click", async () => {
+  if (!salaCriada) return;
+  const copiou = await copiarTexto(salaCriada.link);
+  $("sala-criada-aviso").textContent = copiou
+    ? "📋 Link copiado! Cole no WhatsApp e mande pros amigos."
+    : "Toque e segure no link pra copiar.";
+});
+$("btn-compartilhar-link").addEventListener("click", () => {
+  if (salaCriada)
+    compartilharLinkSala(salaCriada.link, salaCriada.cenario, $("sala-criada-aviso"));
+});
+$("btn-entrar-sala-criada").addEventListener("click", () => {
+  if (!salaCriada) return;
+  const nome = nomeDoJogador(true);
+  if (!nome) return;
+  salaNome = nomeSalaDoCodigo(salaCriada.codigo);
+  salaRotulo = `👥 Sua sala · ${CENARIOS_SALA[salaCriada.cenario].rotulo}`;
+  conectar(nome);
+});
+// No menu de pausa dá pra mandar o link de novo sem sair da partida
+// (sala criada, convite ou código — pública não tem link próprio).
+$("btn-compartilhar-sala").addEventListener("click", () => {
+  if (linkSalaAtual) compartilharLinkSala(linkSalaAtual, cenarioAtual, null);
+});
+function atualizarLinkSalaAtual() {
+  const codigo = salaNome.startsWith("codigo-")
+    ? salaNome.slice("codigo-".length).toUpperCase() : null;
+  linkSalaAtual = codigo
+    ? gerarLinkSala(location.href, codigo, cenarioAtual) : null;
+  $("btn-compartilhar-sala").classList.toggle("oculto", !linkSalaAtual);
+}
+
+// ---------- Convite por link (?sala=ABCDE&cenario=favela) ----------
+function sairDoConvite() {
+  conviteSala = null;
+  $("convite-sala").classList.add("oculto");
+  $("salas-modo").classList.remove("oculto");
+  document.querySelector(".cenarios").classList.remove("travado");
+  $("btn-ir-publica").classList.add("oculto");
+  $("erro-servidor").classList.add("oculto");
+  try { history.replaceState(null, "", location.pathname); } catch { /* ok */ }
+  selecionarModoSala("publica");
+}
+$("btn-convite-publica").addEventListener("click", sairDoConvite);
+$("btn-ir-publica").addEventListener("click", sairDoConvite);
+function aplicarConviteDaUrl() {
+  const convite = interpretarLinkSala(location.search);
+  if (convite.estado === "sem-convite") return;
+  if (convite.estado === "invalido") {
+    mostrarErroServidor(
+      "😕 Esse <strong>link de sala não é válido</strong> — confira se copiou o link inteiro " +
+      "ou peça um novo pra quem te convidou. Se quiser jogar agora, a sala pública tá logo aí.");
+    $("btn-ir-publica").classList.remove("oculto");
+    return;
+  }
+  conviteSala = convite;
+  modoSala = "convite";
+  if (convite.cenario) selecionarCenario(convite.cenario);
+  document.querySelector(".cenarios").classList.add("travado");
+  $("salas-modo").classList.add("oculto");
+  $("linha-codigo").classList.add("oculto");
+  const rotulo = convite.cenario ? CENARIOS_SALA[convite.cenario].rotulo : "da turma";
+  $("convite-titulo").textContent = `👥 Você foi convidado pra uma sala ${rotulo}!`;
+  $("convite-texto").textContent =
+    "Coloque seu nome e toque em Entrar na sala — sem código, direto pelo link. " +
+    "O cenário já vem escolhido por quem criou a sala.";
+  $("convite-sala").classList.remove("oculto");
+  atualizarBotaoJogar();
+}
 
 // ---------- Conexão com o servidor de sala ----------
 function mostrarErroServidor(texto) {
@@ -271,16 +457,22 @@ function mostrarErroServidor(texto) {
 }
 $("btn-jogar").addEventListener("click", () => {
   $("erro-servidor").classList.add("oculto");
-  const nome = $("in-nome-jogador").value.trim() ||
-    JogosDaquiConta.usuario?.name || "Jogador";
-  $("in-nome-jogador").value = nome;
-  if (modoSala === "privada") {
-    const codigo = $("in-codigo").value.trim().toUpperCase();
-    if (codigo.length !== 5) {
+  $("btn-ir-publica").classList.add("oculto");
+  if (modoSala === "criar") { criarSalaComLink(); return; }
+  const nome = nomeDoJogador(modoSala === "convite");
+  if (!nome) return;
+  if (modoSala === "convite" && conviteSala) {
+    salaNome = nomeSalaDoCodigo(conviteSala.codigo);
+    salaRotulo = conviteSala.cenario
+      ? `👥 Sala dos amigos · ${CENARIOS_SALA[conviteSala.cenario].rotulo}`
+      : "👥 Sala dos amigos";
+  } else if (modoSala === "privada") {
+    const codigo = normalizarCodigoSala($("in-codigo").value);
+    if (!codigo) {
       mostrarErroServidor("🔑 O código da sala tem <strong>5 letras</strong>. Gere um novo ou confira o código que te passaram.");
       return;
     }
-    salaNome = `codigo-${codigo.toLowerCase()}`;
+    salaNome = nomeSalaDoCodigo(codigo);
     salaRotulo = `🔑 Sala ${codigo}`;
   } else {
     tentativasPublica = 0;
@@ -296,6 +488,7 @@ $("btn-jogar").addEventListener("click", () => {
 function conectar(nome) {
   fecharWs();
   posicaoSincronizada = false;
+  atualizarLinkSalaAtual();
   const url = `${SERVIDOR.replace(/^http/, "ws")}/sala/${salaNome}` +
     `?nome=${encodeURIComponent(nome)}&cenario=${cenarioEscolhido}`;
   $("btn-jogar").disabled = true;
@@ -313,6 +506,7 @@ function conectar(nome) {
   ws.addEventListener("close", () => {
     clearTimeout(timer);
     $("btn-jogar").disabled = false;
+    atualizarBotaoJogar();
     if (fase !== "inicio") {
       fase = "inicio";
       eu.vivo = false;
@@ -325,7 +519,7 @@ function conectar(nome) {
 }
 function falharConexao() {
   $("btn-jogar").disabled = false;
-  $("btn-jogar").textContent = JogosDaquiConta.usuario ? "▶ Entrar na partida" : "▶ Jogar sem conta";
+  atualizarBotaoJogar();
   mostrarErroServidor(
     "😕 Não consegui conectar no servidor do tiroteio agora. " +
     "Confira sua internet e tente de novo em instantes — os outros jogos do " +
@@ -351,12 +545,18 @@ function tratarMensagem(msg, nome) {
       } else {
         fase = "inicio";
         mostrar("tela-inicio");
-        mostrarErroServidor("😕 Essa sala está lotada (12 jogadores). Tente outra sala ou um código com amigos.");
+        atualizarVirar();
+        mostrarErroServidor(modoSala === "convite"
+          ? "😕 A sala dos seus amigos está <strong>lotada</strong> (12 jogadores). " +
+            "Espere alguém sair e toque em Entrar na sala de novo — ou jogue agora na sala pública."
+          : "😕 Essa sala está lotada (12 jogadores). Tente outra sala, crie a sua ou use um código com amigos.");
+        $("btn-ir-publica").classList.remove("oculto");
       }
       break;
     case "bem-vindo":
       meuId = msg.id;
       aplicarCenarioDoServidor(msg.cenario);
+      atualizarLinkSalaAtual(); // link de compartilhar com o cenário real
       aplicarEstado(msg);
       toast(`${salaRotulo} — boa caçada! 🎯`);
       break;
@@ -613,7 +813,7 @@ function sairParaInicio() {
   mostrar("tela-inicio");
   atualizarVirar();
   $("btn-jogar").disabled = false;
-  $("btn-jogar").textContent = JogosDaquiConta.usuario ? "▶ Entrar na partida" : "▶ Jogar sem conta";
+  atualizarBotaoJogar();
 }
 
 function desenharPlacar() {
@@ -4519,6 +4719,9 @@ function loop(agora) {
 }
 
 // ---------- Início ----------
+// Link de convite (?sala=...&cenario=...) já entra com cenário escolhido
+// e travado; a cena monta direto nele.
+aplicarConviteDaUrl();
 if (tem3D) {
   iniciarCena();
   aplicarQualidade();

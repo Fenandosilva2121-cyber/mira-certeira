@@ -346,6 +346,9 @@ import {
   CAIXAS, NASCIMENTOS, NOS, ARESTAS, alturaChao, posicaoLivre, raioPredio,
 } from "../worker-tiro/src/predio.js";
 import { LogicaSalaTiro } from "../worker-tiro/src/sala.js";
+import {
+  gerarLinkSala, interpretarLinkSala, nomeSalaDoCodigo, textoConviteSala,
+} from "../public/jogos/tiro-no-predio/sala-link.js";
 
 test("fórmula do tiro: abates + headshots + vitória + sobrevivência", () => {
   // 15 abates, 6 headshots, 4 mortes, venceu de 6: 4500+300+1000+150
@@ -835,4 +838,56 @@ test("controles: botões de tiro sempre no canto direito, andando ou parado", ()
   // Tela baixa deitada mantém o cluster ancorado (só encolhe).
   assert.ok(/max-height: 430px\) \{\s*\.botoes-acao \{ width: 208px/.test(css),
     "media query de tela baixa mantém o cluster");
+});
+
+test("criar sala: link gerado abre na mesma sala e cenário, sem código", () => {
+  // Quem cria (sem conta, só nome + cenário) gera o link…
+  for (const cenario of ["predio", "favela"]) {
+    const link = gerarLinkSala(
+      "https://jogosdaqui.pages.dev/jogos/tiro-no-predio/?sala=VELHA&cenario=predio#x",
+      "abcde", cenario);
+    assert.equal(link,
+      `https://jogosdaqui.pages.dev/jogos/tiro-no-predio/?sala=ABCDE&cenario=${cenario}`);
+    assert.ok(textoConviteSala(link, cenario).includes(link));
+    // …e quem abre cai direto na sala do criador, cenário travado.
+    const convite = interpretarLinkSala(new URL(link).search);
+    assert.deepEqual(convite, { estado: "ok", codigo: "ABCDE", cenario });
+    const nomeSala = nomeSalaDoCodigo(convite.codigo);
+    assert.equal(nomeSala, "codigo-abcde");
+    // Servidor: sala vazia nasce no cenário do link; ocupada, manda o
+    // cenário de quem criou mesmo se o amigo pedir o outro.
+    assert.equal(resolverCenarioSala(nomeSala, convite.cenario, false, "predio"), cenario);
+    const outro = cenario === "favela" ? "predio" : "favela";
+    assert.equal(resolverCenarioSala(nomeSala, outro, true, cenario), cenario);
+    // Criador e amigo pelo link caem na MESMA sala lógica.
+    const { sala } = salaTiroDeTeste({ cenario });
+    assert.ok(sala.entrar("criador", "Fernando").ok);
+    assert.ok(sala.entrar("amigo", "Amigo do link").ok);
+    assert.equal(sala.humanos().length, 2);
+    assert.equal(sala.cenario, cenario);
+    const robos = [...sala.jogadores.values()].filter((j) => j.robo);
+    assert.equal(robos.length, 4, "robôs completam até 6 e saem com amigos");
+  }
+  // Link antigo sem cenário continua válido (servidor decide).
+  assert.deepEqual(interpretarLinkSala("?sala=ABCDE"),
+    { estado: "ok", codigo: "ABCDE", cenario: null });
+  // Abertura normal, sem convite.
+  assert.deepEqual(interpretarLinkSala(""), { estado: "sem-convite" });
+  assert.deepEqual(interpretarLinkSala("?cenario=favela"), { estado: "sem-convite" });
+  // Link inválido não quebra: código curto/com número ou cenário errado.
+  for (const busca of ["?sala=AB", "?sala=ABC123", "?sala=AB1DE", "?sala=",
+                       "?sala=ABCDE&cenario=praia"])
+    assert.deepEqual(interpretarLinkSala(busca), { estado: "invalido" }, busca);
+  assert.equal(gerarLinkSala("https://x.dev/jogo/", "AB", "favela"), null);
+  assert.equal(gerarLinkSala("https://x.dev/jogo/", "ABCDE", "praia"), null);
+  // A tela tem a opção Criar sala, copiar/compartilhar e o compartilhar
+  // no menu de pausa; o SW pré-cacheia o módulo do link.
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  for (const trecho of ['data-sala="criar"', "👥</span><strong>Criar sala</strong>",
+                        'id="btn-copiar-link"', 'id="btn-compartilhar-link"',
+                        'id="btn-entrar-sala-criada"', 'id="btn-compartilhar-sala"',
+                        'id="convite-sala"'])
+    assert.ok(html.includes(trecho), `entrada tem ${trecho}`);
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.ok(sw.includes("/jogos/tiro-no-predio/sala-link.js"), "SW pré-cacheia sala-link.js");
 });

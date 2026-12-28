@@ -75,7 +75,17 @@ no céu dourado). Sala pública separa os cenários (a do prédio mantém os
 nomes antigos `publica`/`publica-2` pra cliente em cache não quebrar; a
 da favela é `publica-favela`); sala com código nasce no cenário de quem
 criou e quem entrar pelo código cai no mesmo cenário (o servidor decide
-e informa o cliente, que troca a cena). Ranking é o mesmo pros dois. Gráficos "ultra" dentro do que um jogo de navegador no celular
+e informa o cliente, que troca a cena). **Criar sala** (👥, sem conta):
+a pessoa coloca o nome, escolhe o cenário e gera o **link da sala**
+(`?sala=ABCDE&cenario=favela`, lógica pura em `sala-link.js`) com botões
+de copiar/compartilhar (`navigator.share` com texto pronto); quem abre
+o link cai direto na entrada daquela sala, cenário travado no do
+criador, só coloca o nome (lembrado no aparelho) e entra — sem digitar
+código. No menu de pausa, “Compartilhar link da sala” manda de novo sem
+sair da partida. Por baixo é a mesma sala com código do servidor; se
+todo mundo sair, o link continua valendo e quem abrir recria a sala no
+mesmo cenário. Link inválido ou sala lotada mostram mensagem clara com
+caminho pra sala pública. Ranking é o mesmo pros dois cenários. Gráficos "ultra" dentro do que um jogo de navegador no celular
 aguenta: materiais PBR com texturas procedurais em alta resolução
 (cor + normal + rugosidade gerados em canvas), reflexo de ambiente da
 cidade noturna (PMREM) em vidro/metal/piso polido, fachada de vidro de

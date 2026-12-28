@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tiro no Prédio — FPS online em primeira pessoa | JogosDaqui</title>
-<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública ou código com amigos, robôs quando está sozinho, ranking no JogosDaqui.">
+<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública, crie sua sala e mande o link pros amigos, robôs quando está sozinho, ranking no JogosDaqui.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -125,10 +125,19 @@
         <input id="in-nome-jogador" type="text" maxlength="24" autocomplete="nickname"
                placeholder="Ex.: Fernando">
       </label>
-      <div class="salas" role="radiogroup" aria-label="Escolha a sala">
+      <div id="convite-sala" class="convite-sala oculto" role="status">
+        <strong id="convite-titulo">👥 Você foi convidado pra uma sala!</strong>
+        <p id="convite-texto">Coloque seu nome e entre — sem código, direto pelo link.</p>
+        <button id="btn-convite-publica" class="btn btn-fantasma" type="button">Prefiro a sala pública</button>
+      </div>
+      <div id="salas-modo" class="salas salas-modo" role="radiogroup" aria-label="Escolha a sala">
         <button class="sala-opcao selecionado" type="button" data-sala="publica" role="radio" aria-checked="true">
           <span class="sala-icone">🌎</span><strong>Sala pública</strong>
           <small>Entra direto na partida com quem estiver jogando (até 12).</small>
+        </button>
+        <button class="sala-opcao" type="button" data-sala="criar" role="radio" aria-checked="false">
+          <span class="sala-icone">👥</span><strong>Criar sala</strong>
+          <small>Escolha o cenário, gere o link e mande pros amigos.</small>
         </button>
         <button class="sala-opcao" type="button" data-sala="privada" role="radio" aria-checked="false">
           <span class="sala-icone">🔑</span><strong>Sala com amigos</strong>
@@ -140,6 +149,19 @@
                autocapitalize="characters" placeholder="CÓDIGO" aria-label="Código da sala">
         <button id="btn-gerar-codigo" class="btn btn-fantasma" type="button">Gerar código novo</button>
       </div>
+      <div id="sala-criada" class="sala-criada oculto">
+        <strong id="sala-criada-titulo">🎉 Sua sala está pronta!</strong>
+        <p>Mande o link pros amigos: quem abrir entra direto na sua sala,
+          sem digitar código. Se todo mundo sair, o link continua valendo —
+          quem abrir recria a sala no mesmo cenário.</p>
+        <input id="in-link-sala" type="text" readonly aria-label="Link da sua sala">
+        <div class="linha-botoes">
+          <button id="btn-copiar-link" class="btn btn-escolha" type="button">📋 Copiar link</button>
+          <button id="btn-compartilhar-link" class="btn btn-escolha" type="button">📲 Compartilhar</button>
+        </div>
+        <button id="btn-entrar-sala-criada" class="btn btn-grande" type="button">▶ Entrar na minha sala</button>
+        <p id="sala-criada-aviso" class="aviso" aria-live="polite"></p>
+      </div>
       <div class="escolhas">
         <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
         <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🎮 Criar conta</button>
@@ -148,6 +170,7 @@
       <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
         <strong>ranking</strong> e fica salva. Sozinho na sala? Robôs 🤖 entram pra partida não ficar vazia.</p>
       <p id="erro-servidor" class="erro oculto"></p>
+      <button id="btn-ir-publica" class="btn btn-escolha oculto" type="button">🌎 Ir pra sala pública</button>
       <p id="erro-3d" class="erro oculto">⚠️ Não consegui carregar o motor 3D (Three.js).
         Confira sua internet e recarregue a página — os outros jogos do
         <a href="/">catálogo</a> funcionam sem ele.</p>
@@ -164,6 +187,7 @@
       <h2>⏸️ Menu</h2>
       <p class="sub">⚠️ No online a partida <strong>não pausa</strong> — os outros continuam atirando!</p>
       <button id="btn-continuar" class="btn btn-grande" type="button">Continuar jogando</button>
+      <button id="btn-compartilhar-sala" class="btn btn-fantasma oculto" type="button">📲 Compartilhar link da sala</button>
       <button id="btn-qualidade" class="btn btn-fantasma" type="button">Qualidade: Automática</button>
       <button id="btn-abandonar" class="btn btn-fantasma" type="button">Abandonar a partida</button>
       <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
