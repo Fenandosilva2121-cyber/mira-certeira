@@ -128,6 +128,21 @@ export class SalaTiro {
   agendarAlarme() {
     const s = this.sala;
     if (!s.humanos().length) return;
+    // Criador sozinho aguardando amigos: sem cronômetro, sem robôs e
+    // sem ninguém pra ver snapshot — nada de alarme gravando a cada
+    // 700ms (isso derrubava a entrada do 2º jogador). Só acorda se
+    // houver renascimento/recarga pendente; a chegada do amigo é pelo
+    // fetch, que reagenda tudo.
+    if (s.aguardando) {
+      let quando = Infinity;
+      for (const j of s.jogadores.values()) {
+        if (!j.vivo && j.renasceEm) quando = Math.min(quando, j.renasceEm);
+        if (j.recarregandoAte) quando = Math.min(quando, j.recarregandoAte);
+      }
+      if (quando !== Infinity)
+        this.ctx.storage.setAlarm(Math.max(quando, Date.now() + 50));
+      return;
+    }
     // Acorda pra renascimentos, recargas, fim de partida e robôs mesmo
     // se ninguém estiver mandando mensagem naquele instante.
     let quando = Date.now() + 700;
