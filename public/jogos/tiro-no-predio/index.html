@@ -37,7 +37,11 @@
         <div class="hud-item hud-abates"><small>Abates · Mortes</small><strong id="hud-placar">0 · 0</strong></div>
       </div>
       <div class="hud-centro">
-        <div class="hud-item hud-tempo"><small id="hud-meta">Meta: 15 abates</small><strong id="hud-tempo">5:00</strong></div>
+        <div class="placar-topo" aria-label="Placar da partida">
+          <span class="placar-lado placar-meu"><small>Você</small><strong id="hud-meus-abates">0</strong></span>
+          <span class="placar-meio"><strong id="hud-tempo">5:00</strong><small id="hud-meta">Meta: 15 abates</small></span>
+          <span class="placar-lado placar-lider"><small>Líder</small><strong id="hud-lider-abates">0</strong></span>
+        </div>
         <div id="lider" class="lider"></div>
       </div>
       <div class="hud-dir">
@@ -54,9 +58,14 @@
       <span class="mira-ponto"></span><span id="hitmarker">✕</span>
     </div>
     <div id="hud-vida-classico" class="hud-vida-classico oculto">
-      <div class="hud-numero"><span class="hud-simbolo">✚</span><strong id="vida-num">100</strong></div>
-      <div class="barra-vida"><div id="vida-nivel"></div></div>
-      <div id="hud-escudo" class="hud-numero hud-escudo oculto"><span class="hud-simbolo">🛡️</span><strong id="escudo-num">2</strong></div>
+      <div class="hud-linha-vida">
+        <span class="hud-simbolo">✚</span><strong id="vida-num">100</strong>
+        <div class="barra-vida"><div id="vida-nivel"></div></div>
+      </div>
+      <div class="hud-linha-vida hud-escudo">
+        <span class="hud-simbolo">🛡️</span><strong id="escudo-num">0</strong>
+        <div class="barra-vida barra-escudo"><div id="escudo-nivel"></div></div>
+      </div>
     </div>
     <div id="municao" class="municao oculto"><span class="municao-arma">JD-15</span><strong id="municao-num">30</strong><small>| ∞</small><span id="recarregando" class="oculto">RECARREGANDO…</span></div>
     <div id="killfeed" class="killfeed" aria-live="polite"></div>

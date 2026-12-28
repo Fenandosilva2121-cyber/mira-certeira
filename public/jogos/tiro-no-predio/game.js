@@ -723,7 +723,9 @@ function aoTiro(msg) {
 
 function aoMorte(msg) {
   killfeed(
-    `${msg.cabeca ? "💥" : "🎯"} <strong>${escapar(msg.porNome)}</strong> derrubou <strong>${escapar(msg.nome)}</strong>`,
+    `<span class="kf-quem">${escapar(msg.porNome)}</span>` +
+    `<span class="kf-arma">${msg.cabeca ? "💥" : "🔫"}</span>` +
+    `<span class="kf-vitima">${escapar(msg.nome)}</span>`,
     msg.porId === meuId || msg.id === meuId);
   const r = remotos.get(msg.id);
   if (r) { r.vivo = false; r.hp = 0; desenharRotulo(r); }
@@ -828,6 +830,7 @@ function desenharPlacar() {
   const lider = lista[0];
   $("lider").textContent = lider && lider.abates > 0
     ? `👑 ${lider.nome} · ${lider.abates}/${meta}` : "";
+  $("hud-lider-abates").textContent = lider ? lider.abates : 0;
 }
 
 function atualizarHud() {
@@ -836,11 +839,15 @@ function atualizarHud() {
   nivel.style.width = `${Math.max(0, Math.min(100, eu.hp))}%`;
   nivel.classList.toggle("baixa", eu.hp <= 34);
   $("hud-placar").textContent = `${eu.abates} · ${eu.mortes}`;
+  $("hud-meus-abates").textContent = eu.abates;
   $("hud-meta").textContent = `Meta: ${meta} abates`;
   $("municao-num").textContent = eu.municao;
-  const restaEscudo = Math.max(0, eu.protegidoAte - Date.now());
-  $("hud-escudo").classList.toggle("oculto", !(eu.vivo && restaEscudo > 0));
-  if (restaEscudo > 0) $("escudo-num").textContent = Math.ceil(restaEscudo / 1000);
+  // Segunda barra (azul, como na referência) = escudo de nascimento:
+  // enche enquanto protege e esvazia quando acaba — sem mecânica nova.
+  const restaEscudo = eu.vivo ? Math.max(0, eu.protegidoAte - Date.now()) : 0;
+  $("escudo-num").textContent = Math.ceil(restaEscudo / 1000);
+  $("escudo-nivel").style.width =
+    `${Math.max(0, Math.min(100, restaEscudo / 20))}%`;
   $("municao-num").style.color = eu.municao === 0 ? "#ff8787" : "";
   $("recarregando").classList.toggle("oculto", !eu.recarregando);
   const sufixo = cenarioAtual === "predio" && eu.y > 2.2 ? " · 2º andar" : "";
@@ -2655,14 +2662,14 @@ function construirCeuFavela(grupo) {
     const grad = g.createLinearGradient(0, 0, 0, h);
     // Céu clássico das referências: azul natural em cima, horizonte
     // arenoso/dourado embaixo.
-    grad.addColorStop(0, "#5f96c8");
-    grad.addColorStop(0.34, "#93b8d8");
-    grad.addColorStop(0.58, "#d9c49a");
-    grad.addColorStop(0.8, "#eec27e");
-    grad.addColorStop(1, "#f7d894");
+    grad.addColorStop(0, "#3f83c4");
+    grad.addColorStop(0.34, "#79aed8");
+    grad.addColorStop(0.58, "#bcd6ea");
+    grad.addColorStop(0.8, "#e8e0c8");
+    grad.addColorStop(1, "#f2e2bc");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) { // nuvens finas rosadas
-      g.fillStyle = `rgba(255,${244 + Math.floor(rnd() * 11)},${228 + Math.floor(rnd() * 24)},${0.14 + rnd() * 0.26})`;
+    for (let i = 0; i < 90; i++) { // nuvens brancas de dia
+      g.fillStyle = `rgba(255,255,255,${0.2 + rnd() * 0.4})`;
       g.beginPath();
       g.ellipse(rnd() * w, h * 0.3 + rnd() * h * 0.5, 60 + rnd() * 190, 7 + rnd() * 16, 0, 0, 7);
       g.fill();
@@ -2672,9 +2679,9 @@ function construirCeuFavela(grupo) {
     new THREE.MeshBasicMaterial({ map: texCeu, side: THREE.BackSide, fog: false }));
   grupo.add(ceu);
   // Sol baixo no oeste + halo.
-  const sol = new THREE.Mesh(new THREE.CircleGeometry(11, 36),
+  const sol = new THREE.Mesh(new THREE.CircleGeometry(8, 36),
     new THREE.MeshBasicMaterial({ color: 0xffe3a3, fog: false }));
-  sol.position.set(-185, 34, -38);
+  sol.position.set(-150, 120, -60);
   sol.lookAt(0, 6, 0);
   grupo.add(sol);
   const haloSol = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -2682,7 +2689,7 @@ function construirCeuFavela(grupo) {
     depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   }));
   haloSol.position.copy(sol.position);
-  haloSol.scale.set(105, 105, 1);
+  haloSol.scale.set(70, 70, 1);
   grupo.add(haloSol);
   // Morros vizinhos (cones achatados em tons de entardecer).
   const matMorro = new THREE.MeshStandardMaterial({
@@ -3059,7 +3066,76 @@ function construirDecoracaoFavela(grupo, tex, texBase) {
       roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.3,
     }), roupas, true));
 
-  // Pipas coloridas no céu do fim de tarde (animadas no loop).
+  // Clima da referência de dia: palmeiras na pracinha/rua, pilhas de
+  // caixas de madeira e tonéis enferrujados encostados nas bordas
+  // (decoração fundida/instanciada, fora das rotas — sem colisão nova).
+  const troncos = [], folhasPalmeira = [], cocos = [];
+  for (const [px, pz, inclina] of [
+    [10.9, 2.9, 0.16], [23.1, 11.1, -0.2], [-21.6, 18.7, 0.24], [21.6, 18.7, -0.14],
+  ]) {
+    let x = px, y = 0;
+    for (let i = 0; i < 6; i++) {
+      troncos.push({
+        geo: new THREE.CylinderGeometry(0.17 - i * 0.014, 0.2 - i * 0.014, 1.05, 9),
+        x, y: y + 0.52, z: pz, rz: inclina,
+      });
+      x += Math.sin(inclina) * 1.0; y += Math.cos(inclina) * 1.0;
+    }
+    for (let i = 0; i < 11; i++) {
+      const ang = (i / 11) * Math.PI * 2 + px;
+      folhasPalmeira.push({
+        geo: new THREE.PlaneGeometry(3.1, 0.55),
+        x: x + Math.cos(ang) * 1.35, y: y + 0.42 - (i % 3) * 0.13,
+        z: pz + Math.sin(ang) * 1.35,
+        ry: -ang, rz: 0.5 + (i % 3) * 0.16,
+      });
+    }
+    for (let i = 0; i < 5; i++)
+      cocos.push({
+        geo: new THREE.SphereGeometry(0.14, 10, 8),
+        x: x + Math.cos(i * 1.7) * 0.3, y: y - 0.12, z: pz + Math.sin(i * 1.7) * 0.3,
+      });
+  }
+  grupoDetalhes.add(meshFundido(troncos, new THREE.MeshStandardMaterial({
+    map: texBase.madeira, color: 0x9a7a52, roughness: 1,
+    normalMap: texBase.madeiraNormal,
+  }), true));
+  grupoDetalhes.add(meshFundido(folhasPalmeira, new THREE.MeshStandardMaterial({
+    color: 0x3e7d34, roughness: 0.9, side: THREE.DoubleSide, envMapIntensity: 0.35,
+  }), true));
+  grupoDetalhes.add(meshFundido(cocos, new THREE.MeshStandardMaterial({
+    color: 0x6e8f3a, roughness: 0.8,
+  })));
+  const caixasDecor = [], toneisDecor = [];
+  for (const [cx, cz] of [[11.2, 11.4], [22.8, 3.1], [-19.5, 12.6], [8.6, 18.6], [-4.2, 18.6]]) {
+    caixasDecor.push(
+      { geo: new THREE.BoxGeometry(1.15, 1.15, 1.15), x: cx, y: 0.58, z: cz, ry: cx * 0.13 },
+      { geo: new THREE.BoxGeometry(0.95, 0.95, 0.95), x: cx + 0.1, y: 1.63, z: cz, ry: cx * 0.13 + 0.4 },
+      { geo: new THREE.BoxGeometry(0.9, 0.9, 0.9), x: cx + 1.15, y: 0.45, z: cz + 0.2, ry: 0.3 });
+    toneisDecor.push(
+      { geo: new THREE.CylinderGeometry(0.34, 0.34, 0.95, 16), x: cx - 1.05, y: 0.48, z: cz + 0.15 },
+      { geo: new THREE.TorusGeometry(0.345, 0.025, 8, 20), x: cx - 1.05, y: 0.72, z: cz + 0.15, rx: Math.PI / 2 },
+      { geo: new THREE.TorusGeometry(0.345, 0.025, 8, 20), x: cx - 1.05, y: 0.26, z: cz + 0.15, rx: Math.PI / 2 });
+  }
+  grupoDetalhes.add(meshFundido(caixasDecor, new THREE.MeshStandardMaterial({
+    map: texBase.caixa, normalMap: texBase.caixaNormal, roughness: 1,
+    envMapIntensity: 0.25,
+  }), true));
+  grupoDetalhes.add(meshFundido(toneisDecor, new THREE.MeshStandardMaterial({
+    map: texBase.metal, color: 0x7a5a44, roughness: 0.62, metalness: 0.72,
+    envMapIntensity: 0.9,
+  }), true));
+  // Bandeira vermelha de tecido pendurada sobre a rua.
+  const bandeira = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.7, 8, 4),
+    new THREE.MeshStandardMaterial({
+      color: 0xb02a2a, roughness: 0.92, side: THREE.DoubleSide,
+      envMapIntensity: 0.3,
+    }));
+  bandeira.position.set(-12.5, 3.6, 18.75);
+  bandeira.castShadow = true;
+  grupoDetalhes.add(bandeira);
+
+  // Pipas coloridas no céu do dia (animadas no loop).
   grupoPipas = [];
   const coresPipa = [0xe5484d, 0xf2d13c, 0x2f7fd0, 0x52b788, 0xe56aa0, 0xf28c28, 0x7df3ff];
   for (let i = 0; i < 7; i++) {
@@ -3170,14 +3246,15 @@ function montarCena(cenario) {
   criarAmbiente(cenarioAtual); // reflexos PBR do cenário
 
   if (cenarioAtual === "favela") {
-    cena.background = new THREE.Color(0x9fc3e0);
-    cena.fog = new THREE.Fog(0xe3c298, 60, 230);
-    // Fim de tarde dourado: céu quente, chão terroso, sol baixo no oeste
-    // com sombras longas (única luz com sombra, orçamento de celular).
-    cena.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, 0.95));
-    cena.add(new THREE.AmbientLight(0xffe8c8, 0.2));
-    luzLua = new THREE.DirectionalLight(0xffd9a0, 3.25);
-    luzLua.position.set(-58, 34, 14);
+    cena.background = new THREE.Color(0x8fc0e8);
+    cena.fog = new THREE.Fog(0xd8e2ea, 70, 260);
+    // Dia forte como na referência: sol alto e branco, céu azul,
+    // sombras marcadas no concreto (única luz com sombra, orçamento
+    // de celular).
+    cena.add(new THREE.HemisphereLight(0xd8ecff, 0x9a8464, 1.05));
+    cena.add(new THREE.AmbientLight(0xffffff, 0.16));
+    luzLua = new THREE.DirectionalLight(0xfff3da, 3.7);
+    luzLua.position.set(-44, 66, 20);
     luzLua.castShadow = true;
     luzLua.shadow.camera.left = -38; luzLua.shadow.camera.right = 38;
     luzLua.shadow.camera.top = 38; luzLua.shadow.camera.bottom = -38;
@@ -3358,6 +3435,12 @@ function criarArma() {
   baseMag.position.set(0, -0.335, -0.125);
   baseMag.rotation.x = 0.42;
   armaMag.add(baseMag);
+  for (let i = 0; i < 4; i++) { // nervuras do carregador
+    const nervura = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 0.095), matDetalhe);
+    nervura.position.set(0, -0.13 - i * 0.07, -0.058 - i * 0.026);
+    nervura.rotation.x = 0.2 + i * 0.13;
+    armaMag.add(nervura);
+  }
   arma.add(armaMag);
   const coronha = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.115, 0.22), matPreto);
   coronha.position.set(0, -0.008, 0.35);
@@ -3387,6 +3470,18 @@ function criarArma() {
   const pontoVermelho = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
   pontoVermelho.position.set(0, 0.16, -0.085);
+  // Alça de transporte clássica sobre o receptor (como na referência).
+  const alca = new THREE.Group();
+  const alcaTopo = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.34), matPreto);
+  alcaTopo.position.set(0, 0.205, 0.08);
+  const alcaFrente = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.04), matPreto);
+  alcaFrente.position.set(0, 0.145, -0.07);
+  alcaFrente.rotation.x = -0.35;
+  const alcaTras = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.04), matPreto);
+  alcaTras.position.set(0, 0.145, 0.23);
+  alcaTras.rotation.x = 0.3;
+  alca.add(alcaTopo, alcaFrente, alcaTras);
+  arma.add(alca);
   const miraDianteira = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.055, 0.02), matPreto);
   miraDianteira.position.set(0, 0.085, -0.5);
   arma.add(corpo, cano, supressor, guardaMao, coronha, apoio, punho,
@@ -3402,8 +3497,18 @@ function criarArma() {
   const matPeleMao = new THREE.MeshStandardMaterial({
     color: 0xd9a678, roughness: 0.62, envMapIntensity: 0.4,
   });
+  const texManga = texturaCanvas((g, w, h) => {
+    g.fillStyle = "#5d6f80"; g.fillRect(0, 0, w, h);
+    const rndM = aleatorioSemeado(9);
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = ["#48596a", "#71869a", "#3d4c5c", "#8296a8"][i % 4];
+      g.beginPath();
+      g.ellipse(rndM() * w, rndM() * h, 16 + rndM() * 42, 9 + rndM() * 24, rndM() * 3, 0, 7);
+      g.fill();
+    }
+  }, 256, 256);
   const matManga = new THREE.MeshStandardMaterial({
-    color: 0x4c5533, roughness: 0.95, envMapIntensity: 0.3,
+    map: texManga, roughness: 0.95, envMapIntensity: 0.3,
   });
   const dedo = (x, y, z, rx, ry, rz, comp = 0.055) => ([
     { geo: new THREE.CapsuleGeometry(0.016, comp, 4, 10), x, y, z, rx, ry, rz },
@@ -3468,8 +3573,8 @@ function criarArma() {
   arma.add(luzFlash);
 
   // Grande no canto inferior direito, como nas referências clássicas.
-  arma.scale.setScalar(1.38);
-  arma.position.set(0.31, -0.31, -0.56);
+  arma.scale.setScalar(1.52);
+  arma.position.set(0.34, -0.34, -0.58);
   arma.rotation.y = 0.045;
   camera.add(arma);
 }
@@ -3497,10 +3602,10 @@ function criarPersonagem(cor, nome) {
   const matCor = new THREE.MeshStandardMaterial({
     map: texTecidoPersonagem, color: cor, roughness: 0.92, envMapIntensity: 0.3,
   });
-  // Uniforme militar clássico verde-oliva/cáqui (a cor do jogador fica
-  // no colete e na faixa do capacete, pra continuar identificando).
+  // Uniforme militar camuflado azul-acinzentado como na referência
+  // (a cor do jogador fica nos bolsos do colete, pra identificar).
   const matUniforme = new THREE.MeshStandardMaterial({
-    map: texTecidoPersonagem, color: 0x66704a, roughness: 0.95, envMapIntensity: 0.28,
+    map: texTecidoPersonagem, color: 0x64788c, roughness: 0.95, envMapIntensity: 0.3,
   });
   const matMadeiraArma = new THREE.MeshStandardMaterial({
     color: 0x8a5a33, roughness: 0.62, metalness: 0.05, envMapIntensity: 0.5,
@@ -3532,6 +3637,10 @@ function criarPersonagem(cor, nome) {
   ], matUniforme, true));
   torso.add(meshFundido(bolsos, matCor, true)); // bolsos do colete na cor dele
   torso.add(meshFundido([
+    { geo: new THREE.BoxGeometry(0.4, 0.3, 0.12), y: 0.98, z: -0.46 }, // bolso da mochila
+    { geo: new THREE.BoxGeometry(0.34, 0.18, 0.1), y: 1.32, z: -0.45 },
+    { geo: new THREE.BoxGeometry(0.09, 0.52, 0.05), x: -0.2, y: 1.22, z: 0.24 }, // tiras do colete
+    { geo: new THREE.BoxGeometry(0.09, 0.52, 0.05), x: 0.2, y: 1.22, z: 0.24 },
     { geo: new THREE.BoxGeometry(0.55, 0.6, 0.4), y: 1.14 },
     { geo: new THREE.CylinderGeometry(0.35, 0.36, 0.11, 18), y: 0.8, sz: 0.82 },
     { geo: new THREE.SphereGeometry(0.17, 16, 12), x: -0.44, y: 1.42, sy: 0.78 },
@@ -3569,8 +3678,12 @@ function criarPersonagem(cor, nome) {
     const ehPerna = nomeMembro.startsWith("perna");
     if (ehPerna) {
       pivo.add(meshFundido([
-        { geo: new THREE.CapsuleGeometry(0.125, 0.4, 6, 14), y: -0.3 },
-        { geo: new THREE.BoxGeometry(0.17, 0.11, 0.32), y: -0.6, z: 0.06 },
+        { geo: new THREE.CapsuleGeometry(0.125, 0.4, 6, 14), y: -0.28 },
+        { geo: new THREE.BoxGeometry(0.16, 0.2, 0.2), x: 0.17, y: -0.18, z: 0.02 }, // coldre/bolsos na coxa
+      ], matUniforme, true));
+      pivo.add(meshFundido([
+        { geo: new THREE.BoxGeometry(0.17, 0.13, 0.34), y: -0.6, z: 0.07 }, // bota
+        { geo: new THREE.CylinderGeometry(0.115, 0.13, 0.16, 12), y: -0.5 },
       ], matEscuro, true));
       pivo.add(meshFundido([
         { geo: new THREE.SphereGeometry(0.125, 14, 10), y: -0.34, z: 0.07, sy: 1.15, sz: 0.62 },
@@ -3667,14 +3780,17 @@ function desenharRotulo(r) {
   g.lineWidth = 7; g.strokeStyle = "rgba(10,5,30,.88)";
   const nome = r.nome.length > 16 ? r.nome.slice(0, 15) + "…" : r.nome;
   g.strokeText(nome, 128, 24);
-  g.fillStyle = r.robo ? "#cfd8e3" : "#ffffff";
+  g.fillStyle = r.robo ? "#a8c8e8" : "#7cc4ff";
   g.fillText(nome, 128, 24);
   // Barra de vida
   g.fillStyle = "rgba(8,14,6,.8)";
   g.fillRect(48, 52, 160, 17);
   const fracao = Math.max(0, Math.min(1, r.hp / 100));
-  g.fillStyle = fracao > 0.34 ? "#ffb02e" : "#e5484d";
+  g.fillStyle = fracao > 0.34 ? "#4ade5a" : "#e5484d";
   g.fillRect(51, 55, 154 * fracao, 11);
+  g.fillStyle = "#7cc4ff"; // setinha sob o nome, como na referência
+  g.beginPath(); g.moveTo(118, 74); g.lineTo(138, 74); g.lineTo(128, 83);
+  g.closePath(); g.fill();
   texNome.needsUpdate = true;
 }
 
@@ -3693,6 +3809,7 @@ function animarPersonagem(r, velocidade, dt) {
   // Tronco sobe/desce e inclina com a corrida, cabeça acompanha.
   const sobe = Math.abs(Math.cos(u.faseAndar)) * 0.055 * balanco;
   u.torso.position.y = sobe;
+  u.torso.rotation.x = balanco * 0.16; // inclina pra frente na corrida
   u.cabecaGrupo.position.y = sobe * 0.8;
   r.grupo.rotation.z = Math.sin(u.faseAndar) * 0.045 * balanco;
   u.armaRemota.position.y = 1.42 + sobe * 0.7;
@@ -4414,11 +4531,11 @@ function desenharMinimapa() {
   const escX = canvas.width / (x2 - x1), escZ = canvas.height / (z2 - z1);
   const px = (x) => (x - x1) * escX;
   const pz = (z) => (z - z1) * escZ;
-  // Radar clássico verde (referência CS): fundo escuro esverdeado,
-  // grade fina e varredura girando — só leitura visual, mesmo mapa.
-  g.fillStyle = "rgba(6,26,10,.94)";
+  // Minimapa escuro moderno (referência FPS mobile): fundo cinza-azulado,
+  // construções claras, quem atirou em vermelho e eu em branco.
+  g.fillStyle = "rgba(29,35,41,.96)";
   g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = "rgba(90,255,120,.16)"; g.lineWidth = 1;
+  g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     g.beginPath(); g.moveTo(canvas.width * i / 4, 0); g.lineTo(canvas.width * i / 4, canvas.height); g.stroke();
     g.beginPath(); g.moveTo(0, canvas.height * i / 4); g.lineTo(canvas.width, canvas.height * i / 4); g.stroke();
@@ -4427,18 +4544,18 @@ function desenharMinimapa() {
   const gradVarre = g.createConicGradient
     ? g.createConicGradient(varre, canvas.width / 2, canvas.height / 2) : null;
   if (gradVarre) {
-    gradVarre.addColorStop(0, "rgba(110,255,140,.20)");
-    gradVarre.addColorStop(0.12, "rgba(110,255,140,0)");
-    gradVarre.addColorStop(1, "rgba(110,255,140,0)");
+    gradVarre.addColorStop(0, "rgba(140,190,255,.16)");
+    gradVarre.addColorStop(0.12, "rgba(140,190,255,0)");
+    gradVarre.addColorStop(1, "rgba(140,190,255,0)");
     g.fillStyle = gradVarre;
     g.fillRect(0, 0, canvas.width, canvas.height);
   }
   if (cenarioAtual === "favela") {
     // Pracinha verdinha e rua embaixo, pra se orientar no morro.
-    g.fillStyle = "rgba(70,200,110,.4)";
+    g.fillStyle = "rgba(74,124,58,.55)";
     g.fillRect(px(Favela.PRACA.x1), pz(Favela.PRACA.z1),
       (Favela.PRACA.x2 - Favela.PRACA.x1) * escX, (Favela.PRACA.z2 - Favela.PRACA.z1) * escZ);
-    g.fillStyle = "rgba(150,220,160,.32)";
+    g.fillStyle = "rgba(120,130,140,.5)";
     g.fillRect(px(Favela.RUA.x1), pz(Favela.RUA.z1),
       (Favela.RUA.x2 - Favela.RUA.x1) * escX, (Favela.RUA.z2 - Favela.RUA.z1) * escZ);
   }
@@ -4454,8 +4571,8 @@ function desenharMinimapa() {
       const meuAndar = eu.y > 2.2 ? ANDAR_Y : 0;
       if (c.y1 <= meuAndar + 0.4 || c.y0 >= meuAndar + 3.2) continue;
     } else if (c.y1 < eu.y - 3.4 || c.y0 > eu.y + 3.4) continue;
-    g.fillStyle = c.tipo === "vidro" ? "rgba(160,255,190,.55)"
-      : "rgba(105,235,130,.78)";
+    g.fillStyle = c.tipo === "vidro" ? "rgba(140,200,235,.6)"
+      : "rgba(150,160,170,.85)";
     g.fillRect(px(c.x - c.w / 2), pz(c.z - c.d / 2),
       Math.max(1.4, c.w * escX), Math.max(1.4, c.d * escZ));
   }
@@ -4470,13 +4587,13 @@ function desenharMinimapa() {
   g.save();
   g.translate(px(eu.x), pz(eu.z));
   g.rotate(Math.atan2(Math.sin(eu.yaw), -Math.cos(eu.yaw)) + Math.PI);
-  g.fillStyle = "#eaffea";
-  g.strokeStyle = "#0a2e12"; g.lineWidth = 1.4;
+  g.fillStyle = "#ffffff";
+  g.strokeStyle = "#10151a"; g.lineWidth = 1.4;
   g.beginPath();
   g.moveTo(0, -6); g.lineTo(4.2, 4.5); g.lineTo(0, 2); g.lineTo(-4.2, 4.5);
   g.closePath(); g.fill(); g.stroke();
   g.restore();
-  g.fillStyle = "rgba(170,255,185,.95)";
+  g.fillStyle = "rgba(220,232,242,.95)";
   g.font = "800 10px ui-monospace, monospace";
   g.fillText(cenarioAtual === "favela" ? "🏘️ favela" : eu.y > 2.2 ? "2º andar" : "térreo", 6, 13);
 }

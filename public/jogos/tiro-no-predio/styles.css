@@ -677,3 +677,110 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
   letter-spacing: .02em;
 }
 .banner.bom { background: rgba(14, 42, 20, .94); border-color: #7dff6a; color: #dcffdc; }
+
+/* ---------- HUD FPS mobile moderno (referência de 27/12/2026) ----------
+   Placar azul × vermelho no topo, minimapa escuro redondo, barras de
+   vida/escudo embaixo à esquerda, munição em caixa escura à direita e
+   botões redondos escuros com ícone — rótulos e tamanhos de toque das
+   correções de hoje preservados, cluster travado à direita. */
+.placar-topo {
+  display: flex; align-items: stretch; overflow: hidden;
+  border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,.5);
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+}
+.placar-lado, .placar-meio {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 3px 18px 5px; color: #fff;
+}
+.placar-meu { background: linear-gradient(180deg, #2e6db4, #1d4e86); clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); padding-right: 26px; }
+.placar-lider { background: linear-gradient(180deg, #c23b3b, #8e2424); clip-path: polygon(0 0, 100% 0, 100% 100%, 12% 100%); padding-left: 26px; }
+.placar-meio { background: rgba(16, 20, 26, .92); margin: 0 -8px; z-index: 1; padding: 3px 16px 5px; }
+.placar-lado small, .placar-meio small {
+  font-size: .6rem; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; opacity: .85;
+}
+.placar-lado strong { font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.placar-meio strong { font-size: 1.45rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+@media (max-height: 500px) {
+  .placar-lado strong { font-size: 1.3rem; }
+  .placar-meio strong { font-size: 1.15rem; }
+  .placar-lado, .placar-meio { padding-top: 2px; padding-bottom: 3px; }
+}
+#minimapa {
+  border: 3px solid rgba(10, 14, 18, .85);
+  background: rgba(29, 35, 41, .94);
+  box-shadow: 0 4px 18px rgba(0,0,0,.55), inset 0 0 24px rgba(0,0,0,.6);
+}
+.hud-info {
+  background: rgba(16, 20, 26, .8); border-color: rgba(255,255,255,.22);
+  color: #dfe7ee;
+}
+.hud-esq .hud-abates {
+  background: rgba(16, 20, 26, .78); border-color: rgba(255,255,255,.22);
+  color: #fff;
+}
+.hud-esq .hud-abates small { color: #aeb9c4; }
+.lider { background: rgba(16, 20, 26, .78); color: #ffd98a; }
+.hud-botoes .btn-icone {
+  background: rgba(16, 20, 26, .72); border: 1.5px solid rgba(255,255,255,.35);
+  border-radius: 50%; width: 46px; height: 46px; padding: 0;
+}
+.hud-vida-classico {
+  flex-direction: column; align-items: flex-start; gap: 5px;
+  color: #fff; text-shadow: 0 2px 3px rgba(0,0,0,.8);
+}
+.hud-linha-vida { display: flex; align-items: center; gap: 9px; }
+.hud-linha-vida strong { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; min-width: 52px; }
+.hud-linha-vida .hud-simbolo { font-size: 1.15rem; }
+.hud-vida-classico .barra-vida {
+  width: 132px; height: 9px; margin: 0; border-radius: 2px;
+  background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.35);
+  overflow: hidden;
+}
+#vida-nivel { height: 100%; background: linear-gradient(90deg, #2fbf4f, #63e06e); }
+#vida-nivel.baixa { background: linear-gradient(90deg, #c92a2a, #ff5b4d); }
+.barra-escudo #escudo-nivel {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #1f8fe0, #4fc3ff);
+}
+.hud-escudo { color: #fff; }
+@media (pointer: coarse) and (hover: none) {
+  .hud-linha-vida strong { font-size: 1.6rem; min-width: 44px; }
+  .hud-vida-classico .barra-vida { width: 104px; }
+}
+.municao {
+  background: rgba(16, 20, 26, .72); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px; padding: 5px 14px 7px; color: #fff;
+  text-shadow: 0 2px 3px rgba(0,0,0,.8);
+}
+.municao-arma { color: #cfe3f5; }
+.municao strong { color: #fff; }
+.municao small { color: #aeb9c4; }
+.killfeed div {
+  background: rgba(13, 17, 23, .88); border: none; border-radius: 3px;
+  color: #fff; padding: 5px 12px;
+}
+.killfeed .kf-quem { color: #6db9f2; font-weight: 900; }
+.killfeed .kf-vitima { color: #ff7a6b; font-weight: 900; }
+.killfeed .kf-arma { color: #e8eef4; margin: 0 4px; }
+.killfeed .eu { background: rgba(23, 42, 66, .92); color: #fff; }
+/* Botões redondos escuros com ícone branco, como na referência —
+   mesmo tamanho/posição/rótulo, cluster ancorado à direita. */
+.ctl {
+  background: rgba(18, 22, 28, .52);
+  border: 2px solid rgba(255,255,255,.45);
+  backdrop-filter: blur(2px);
+}
+.ctl-atirar {
+  background: rgba(18, 22, 28, .55);
+  border-color: rgba(255,255,255,.65);
+  box-shadow: 0 0 0 3px rgba(255,255,255,.12), 0 10px 26px rgba(0,0,0,.45);
+}
+.ctl-atirar.pressionado { background: rgba(201, 42, 42, .9); }
+.ctl-pular {
+  background: rgba(18, 22, 28, .52);
+  border-color: rgba(155, 255, 190, .8);
+  box-shadow: 0 10px 26px rgba(0,0,0,.45);
+}
+.ctl-recarregar, .ctl-correr { background: rgba(18, 22, 28, .52); }
+.ctl-correr.ligado { background: rgba(240, 140, 0, .92); }

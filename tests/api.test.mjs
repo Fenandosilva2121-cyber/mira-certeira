@@ -891,3 +891,17 @@ test("criar sala: link gerado abre na mesma sala e cenário, sem código", () =>
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.ok(sw.includes("/jogos/tiro-no-predio/sala-link.js"), "SW pré-cacheia sala-link.js");
 });
+
+test("upgrade visual referência: HUD moderno sem mexer nos controles", () => {
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../public/jogos/tiro-no-predio/styles.css", import.meta.url), "utf8");
+  const js = readFileSync(new URL("../public/jogos/tiro-no-predio/game.js", import.meta.url), "utf8");
+  for (const id of ["hud-meus-abates", "hud-lider-abates", "escudo-nivel", "vida-nivel"])
+    assert.ok(html.includes(`id="${id}"`), `HUD tem #${id}`);
+  assert.match(css, /\.placar-meu/);
+  assert.match(css, /\.placar-lider/);
+  assert.match(css, /\.botoes-acao \{[^}]*margin-left: auto/s);
+  assert.match(js, /folhasPalmeira/);
+  assert.match(js, /toneisDecor/);
+  assert.match(js, /alcaTopo/);
+});
