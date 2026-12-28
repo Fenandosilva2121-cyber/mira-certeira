@@ -77,7 +77,22 @@ corredores e labirinto, contêineres abertos como passagem, guindastes de
 pórtico com carga suspensa, navio cargueiro atracado com convés acessível
 por duas passarelas, água com brilho, armazém com interior, empilhadeiras,
 torres de iluminação e gaivotas; torres de escada levam aos topos das
-pilhas subindo andando). Sala pública separa os cenários (a do prédio
+pilhas subindo andando). **Upgrade do Porto** (27/12/2026, 23:01,
+gráfico + estrutura): contêineres com ferrugem escorrendo, códigos
+variados, cantoneiras e rugosidade; pátio com óleo, marcas de pneu,
+rachaduras, números de vaga e poças refletindo o céu; navio com casco
+enferrujado, linha d'água, cabos de amarração nos cabeços e espuma;
+água ondulando (normal map animado); guindastes treliçados; armazém
+com prateleiras, luminárias penduradas e portas de enrolar com lâminas.
+Estrutura: **pontes entre topos** de pilhas (rota alta norte 4↔12↔20,
+sul e convés), **passarelas altas** do topo do pátio direto pro topo
+dos contêineres do navio, rampa do cais pra rota alta, rampas pros
+topos do sul, rampa do convés pro contêiner oeste, **mezanino** no
+armazém com rampa interna, **terceira porta** (oeste) e **escada
+externa pro telhado** do armazém, barreiras de concreto de cobertura
+nas áreas abertas e nascimentos mais protegidos; rede dos robôs
+atualizada (203 nós, tudo conectado) e testes das rotas novas
+subindo andando. Sala pública separa os cenários (a do prédio
 mantém os nomes antigos `publica`/`publica-2` pra cliente em cache não
 quebrar; a da favela é `publica-favela` e a do porto é `publica-porto`); sala com código nasce no cenário de quem
 criou e quem entrar pelo código cai no mesmo cenário (o servidor decide

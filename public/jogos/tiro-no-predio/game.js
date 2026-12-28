@@ -899,6 +899,7 @@ let armaMag = null, maoEsquerda = null, inicioRecargaVisual = 0;
 let luzesCena = [], luzLua = null, luzSpotLobby = null;
 let grupoCidade = null, grupoDetalhes = null, grupoUltra = null;
 let grupoHalos = null, grupoVolumetrico = null, poeiraAr = null;
+let texturaAguaPorto = null;
 let posicoesLuminarias = [];
 let recuo = 0, balancoArma = 0;
 
@@ -3238,14 +3239,31 @@ function texturaConteiner(cor, rotulo) {
     gradSujeira.addColorStop(0, "rgba(40,26,16,0)");
     gradSujeira.addColorStop(1, "rgba(40,26,16,.55)");
     g.fillStyle = gradSujeira; g.fillRect(0, h * 0.7, w, h * 0.3);
+    // Ferrugem escorrendo das nervuras e desgaste nas bordas.
+    const rndC = aleatorioSemeado(rotulo.length * 977 + cor.length * 131);
+    for (let i = 0; i < 26; i++) {
+      const x = rndC() * w, comp = 30 + rndC() * 130;
+      const gradF = g.createLinearGradient(0, 0, 0, comp);
+      gradF.addColorStop(0, `rgba(122,66,32,${0.35 + rndC() * 0.4})`);
+      gradF.addColorStop(1, "rgba(122,66,32,0)");
+      g.fillStyle = gradF;
+      g.save(); g.translate(x, rndC() * h * 0.4); g.fillRect(-2 - rndC() * 3, 0, 4 + rndC() * 6, comp); g.restore();
+    }
+    g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 3;
+    g.strokeRect(4, 4, w - 8, h - 8); // borda raspada
+    g.fillStyle = "rgba(0,0,0,.35)";
+    for (let x = 16; x < w; x += 64) { g.beginPath(); g.arc(x, 24, 4, 0, 7); g.fill(); } // rebites
     // Letreiro da companhia e número do contêiner.
     g.fillStyle = "rgba(255,255,255,.92)";
     g.font = "900 54px system-ui";
     g.fillText(rotulo, 30, 84);
     g.font = "700 30px ui-monospace, monospace";
     g.fillStyle = "rgba(255,255,255,.75)";
-    g.fillText("JDGU 202612-7", 32, 128);
+    const codigo = `JDGU ${202600 + Math.floor(rndC() * 399)}-${Math.floor(rndC() * 9)}`;
+    g.fillText(codigo, 32, 128);
     g.fillText("MAX 30480 KG", 32, h - 34);
+    g.font = "700 22px ui-monospace, monospace";
+    g.fillText("22G1 · TARE 2180", w - 218, 44);
   }, 512, 256);
 }
 function construirPorto() {
@@ -3266,7 +3284,8 @@ function construirPorto() {
           g.fillStyle = "#505050"; g.fillRect(x + 22, 0, 8, h);
         }
       }, 512, 256, 2.6),
-      roughness: 0.62, metalness: 0.35, envMapIntensity: 0.7,
+      roughnessMap: mapaRugosidade(150, 420, 512, 256),
+      roughness: 1, metalness: 0.35, envMapIntensity: 0.7,
     });
   });
   const matAco = new THREE.MeshStandardMaterial({
@@ -3344,6 +3363,41 @@ function construirPorto() {
   mats["guindaste-perna"] = matAcoAzul;
   mats["torre-luz"] = matAco;
   mats["patamar-porto"] = matAco;
+  mats["ponte-porto"] = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#5a4a38"; g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 42) {
+        g.fillStyle = "rgba(0,0,0,.4)"; g.fillRect(x, 0, 4, h);
+        g.fillStyle = "rgba(255,220,170,.14)"; g.fillRect(x + 5, 0, 9, h);
+      }
+      ruido(g, w, h, ["#4a3c2c", "#6a5844"], 700, 3);
+      g.fillStyle = "rgba(245,205,70,.85)";
+      g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+    }, 256, 256),
+    roughness: 0.85, envMapIntensity: 0.4 });
+  mats["barreira-porto"] = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#9a9c96"; g.fillRect(0, 0, w, h);
+      ruido(g, w, h, ["#84867f", "#aeb0a8", "#6e7068"], 1600, 3);
+      g.save(); g.translate(w / 2, h / 2); g.rotate(-0.5);
+      g.fillStyle = "rgba(245,190,50,.9)";
+      for (let x = -w; x < w; x += 72) g.fillRect(x, -h, 34, h * 2);
+      g.restore();
+      const gradS = g.createLinearGradient(0, h * 0.6, 0, h);
+      gradS.addColorStop(0, "rgba(50,40,30,0)");
+      gradS.addColorStop(1, "rgba(50,40,30,.5)");
+      g.fillStyle = gradS; g.fillRect(0, h * 0.6, w, h * 0.4);
+    }, 256, 256),
+    roughness: 0.95, envMapIntensity: 0.3 });
+  mats["mezanino-porto"] = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#4c565f"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "rgba(0,0,0,.55)";
+      for (let x = 6; x < w; x += 22) for (let y = 6; y < h; y += 22)
+        g.fillRect(x, y, 12, 12); // grade do piso
+      g.fillStyle = "rgba(245,205,70,.9)"; g.fillRect(0, h - 14, w, 8);
+    }, 256, 256),
+    roughness: 0.6, metalness: 0.65, envMapIntensity: 0.7 });
   mats["degrau-porto"] = new THREE.MeshStandardMaterial({
     color: 0x54626e, roughness: 0.6, metalness: 0.65, envMapIntensity: 0.7 });
 
@@ -3389,9 +3443,44 @@ function construirPorto() {
     g.font = "900 64px system-ui";
     g.fillStyle = "rgba(245,205,70,.75)";
     g.fillText("DOCA 7", w * 0.06, h * 0.94);
+    const rndP = aleatorioSemeado(5150);
+    for (let i = 0; i < 34; i++) { // manchas de óleo
+      g.fillStyle = `rgba(28,26,24,${0.16 + rndP() * 0.3})`;
+      g.beginPath();
+      g.ellipse(rndP() * w, rndP() * h, 18 + rndP() * 70, 10 + rndP() * 34, rndP() * 3, 0, 7);
+      g.fill();
+    }
+    g.strokeStyle = "rgba(30,30,30,.4)"; g.lineWidth = 9; // marcas de pneu
+    for (let i = 0; i < 12; i++) {
+      g.beginPath();
+      g.arc(rndP() * w, rndP() * h, 60 + rndP() * 150, rndP() * 3, rndP() * 3 + 1.4);
+      g.stroke();
+    }
+    g.strokeStyle = "rgba(40,40,38,.55)"; g.lineWidth = 2; // rachaduras
+    for (let i = 0; i < 22; i++) {
+      let x = rndP() * w, y = rndP() * h;
+      g.beginPath(); g.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (rndP() - 0.5) * 90; y += (rndP() - 0.5) * 90; g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.font = "900 46px system-ui";
+    g.fillStyle = "rgba(245,245,240,.5)";
+    for (const [txt, fx, fy] of [["A1", .12, .2], ["A2", .38, .2], ["B1", .64, .2],
+        ["B2", .88, .2], ["C1", .2, .55], ["C2", .78, .55], ["D1", .3, .86], ["D2", .7, .86]])
+      g.fillText(txt, w * fx, h * fy);
   }, 1024, 1024);
   chaoPlano(0, 6.75, 52, 26.5, 0.01, new THREE.MeshStandardMaterial({
     map: texPatio, roughness: 0.94, envMapIntensity: 0.35 }));
+  // Poças no concreto refletindo o céu do fim de tarde.
+  const matPoca = new THREE.MeshStandardMaterial({
+    color: 0x9fc4dc, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.9,
+    transparent: true, opacity: 0.82 });
+  const pocas = [];
+  const rndPoca = aleatorioSemeado(808);
+  for (const [x, z] of [[-16, 13.2], [0, 8.8], [16, -1], [-8, 4], [8, 16.5], [-20, -5.2], [20, 13.2]])
+    pocas.push({ geo: new THREE.CircleGeometry(1.1 + rndPoca() * 1.3, 22),
+      x, y: 0.03, z, rx: -Math.PI / 2, sx: 1.5, sy: 1, sz: 1 });
+  grupo.add(meshFundido(pocas, matPoca));
   // Água em volta do navio e além do cais, com brilho do fim de tarde.
   const texAgua = texturaCanvas((g, w, h) => {
     const grad = g.createLinearGradient(0, 0, 0, h);
@@ -3414,8 +3503,20 @@ function construirPorto() {
     }
   }, 1024, 512);
   texAgua.repeat.set(6, 3);
+  const normalAgua = mapaNormal((g, w, h) => {
+    const rndN = aleatorioSemeado(99);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = rndN() < 0.5 ? "#a8a8a8" : "#585858";
+      g.beginPath();
+      g.ellipse(rndN() * w, rndN() * h, 22 + rndN() * 60, 4 + rndN() * 8, 0, 0, 7);
+      g.fill();
+    }
+  }, 512, 256, 1.6);
+  normalAgua.repeat.set(6, 3);
+  texturaAguaPorto = { cor: texAgua, normal: normalAgua };
   const matAgua = new THREE.MeshStandardMaterial({
-    map: texAgua, roughness: 0.16, metalness: 0.25, envMapIntensity: 1.5 });
+    map: texAgua, normalMap: normalAgua, normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.16, metalness: 0.25, envMapIntensity: 1.5 });
   chaoPlano(0, -52, 340, 72, -1.05, matAgua);
   chaoPlano(-86, 0, 120, 180, -1.05, matAgua);
   chaoPlano(86, 0, 120, 180, -1.05, matAgua);
@@ -3699,8 +3800,16 @@ function construirDetalhesPorto(grupo, mats, matAco, matAcoAzul) {
   det.add(letreiro);
   for (const x of [17.6, 22.6]) {
     const porta = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0x8a97a2, roughness: 0.55,
-        metalness: 0.6 }));
+      new THREE.MeshStandardMaterial({
+        map: texturaCanvas((g, w, h) => {
+          g.fillStyle = "#8a97a2"; g.fillRect(0, 0, w, h);
+          for (let y = 0; y < h; y += 18) {
+            g.fillStyle = "rgba(0,0,0,.4)"; g.fillRect(0, y, w, 4);
+            g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(0, y + 5, w, 5);
+          }
+          ruido(g, w, h, ["rgba(90,55,30,.45)"], 260, 3);
+        }, 256, 256),
+        roughness: 0.55, metalness: 0.6 }));
     porta.position.set(x, 3.65, 14);
     det.add(porta);
   }
@@ -3749,6 +3858,154 @@ function construirDetalhesPorto(grupo, mats, matAco, matAcoAzul) {
     gaivota.userData = { fase: rndG() * 9, baseY: gaivota.position.y };
     grupoPipas.push(gaivota);
     det.add(gaivota);
+  }
+  // Cantoneiras e travas dos contêineres (relevo nas quinas).
+  const cantoneiras = [];
+  for (const c of Porto.CONTEINERES) {
+    if (c.aberto) continue;
+    for (let nivel = 0; nivel < c.altura; nivel++) {
+      const y = c.y0 + nivel * 2.6 + 1.3;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1])
+        cantoneiras.push({ geo: new THREE.BoxGeometry(0.2, 2.62, 0.2),
+          x: c.x + sx * 3.02, y, z: c.z + sz * 1.19 });
+    }
+  }
+  det.add(meshFundido(cantoneiras, matAco, true));
+  // Corrimãos das pontes e passarelas altas.
+  const corrimaos = [];
+  const corrimai = (x1, z1, x2, z2, y) => {
+    const comp = Math.hypot(x2 - x1, z2 - z1);
+    const ang = Math.atan2(z2 - z1, x2 - x1);
+    for (const lado of [-0.62, 0.62]) {
+      const px = Math.sin(ang) * lado, pz = -Math.cos(ang) * lado;
+      corrimaos.push({ geo: new THREE.BoxGeometry(comp, 0.06, 0.06),
+        x: (x1 + x2) / 2 + px, y: y + 0.95, z: (z1 + z2) / 2 + pz, ry: -ang });
+      for (let t = 0; t <= 1.01; t += 0.25)
+        corrimaos.push({ geo: new THREE.BoxGeometry(0.06, 0.95, 0.06),
+          x: x1 + (x2 - x1) * t + px, y: y + 0.48, z: z1 + (z2 - z1) * t + pz });
+    }
+  };
+  for (const ponte of Porto.PONTES) {
+    if (ponte.w > ponte.d) corrimai(ponte.x - ponte.w / 2, ponte.z, ponte.x + ponte.w / 2, ponte.z, ponte.y1);
+    else corrimai(ponte.x, ponte.z - ponte.d / 2, ponte.x, ponte.z + ponte.d / 2, ponte.y1);
+  }
+  for (const p of Porto.PASSARELAS_ALTAS) {
+    const cx = (p.x1 + p.x2) / 2;
+    corrimai(cx, p.z2, cx, p.z1, (p.yBaixo + p.yAlto) / 2);
+  }
+  det.add(meshFundido(corrimaos, matAco, true));
+  // Treliças diagonais dos guindastes + faixa de alerta nas pernas.
+  const trelicas = [];
+  for (const cx of Porto.GUINDASTES) {
+    for (const dx of [-3, 3]) {
+      for (let i = 0; i < 4; i++) {
+        const y0 = 1.5 + i * 3, y1 = y0 + 3;
+        trelicas.push({ geo: new THREE.CylinderGeometry(0.09, 0.09,
+          Math.hypot(7.1, 3), 8),
+          x: cx + dx, y: (y0 + y1) / 2, z: -4.05,
+          rx: Math.atan2(7.1, 3) * (i % 2 ? 1 : -1) });
+      }
+    }
+    for (const z of [-7.6, -0.5])
+      trelicas.push({ geo: new THREE.BoxGeometry(6.7, 0.14, 0.14),
+        x: cx, y: 7.2, z });
+  }
+  det.add(meshFundido(trelicas, matAcoAzul, true));
+  // Navio: ferrugem no casco, linha d'água, cabos de amarração,
+  // cabeços do cais e espuma encostada no casco.
+  const cascoSul = new THREE.Mesh(new THREE.PlaneGeometry(44, 4.3),
+    new THREE.MeshStandardMaterial({
+      map: texturaCanvas((g, w, h) => {
+        g.fillStyle = "#2c3844"; g.fillRect(0, 0, w, h);
+        const rndH = aleatorioSemeado(2024);
+        for (let i = 0; i < 60; i++) { // escorrimento de ferrugem
+          const x = rndH() * w, comp = 40 + rndH() * 150;
+          const gradF = g.createLinearGradient(0, 0, 0, comp);
+          gradF.addColorStop(0, `rgba(140,74,36,${0.3 + rndH() * 0.45})`);
+          gradF.addColorStop(1, "rgba(140,74,36,0)");
+          g.fillStyle = gradF;
+          g.save(); g.translate(x, rndH() * 40); g.fillRect(-3, 0, 6 + rndH() * 8, comp); g.restore();
+        }
+        g.fillStyle = "#7a2e20"; g.fillRect(0, h * 0.78, w, h * 0.22); // abaixo da linha d'água
+        g.fillStyle = "rgba(240,240,235,.9)"; g.fillRect(0, h * 0.76, w, 5);
+        g.font = "700 26px ui-monospace, monospace";
+        g.fillStyle = "rgba(240,240,235,.85)";
+        for (const [txt, fx] of [["4M", .06], ["6M", .5], ["4M", .92]])
+          g.fillText(txt, w * fx, h * 0.72);
+        ruido(g, w, h, ["rgba(0,0,0,.4)", "rgba(255,255,255,.12)"], 900, 3);
+      }, 1024, 128),
+      roughness: 0.62, metalness: 0.45, envMapIntensity: 0.6 }));
+  cascoSul.position.set(0, 1.05, -6.47);
+  det.add(cascoSul);
+  const cabecos = [];
+  for (let x = -20; x <= 20; x += 8) {
+    cabecos.push({ geo: new THREE.CylinderGeometry(0.24, 0.3, 0.75, 14),
+      x, y: 0.38, z: -6.05 });
+    det.add(tuboEntre({ x, y: 0.72, z: -6.05 },
+      { x: x + (x < 0 ? -2.4 : 2.4), y: 3.1, z: -6.6 }, 0.045, matAco));
+  }
+  det.add(meshFundido(cabecos, matAco, true));
+  const espuma = new THREE.Mesh(new THREE.PlaneGeometry(46, 1.5),
+    new THREE.MeshBasicMaterial({
+      map: texturaCanvas((g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const rndE = aleatorioSemeado(606);
+        for (let i = 0; i < 420; i++) {
+          g.fillStyle = `rgba(245,252,255,${0.25 + rndE() * 0.6})`;
+          g.beginPath();
+          g.ellipse(rndE() * w, h * 0.5 + (rndE() - 0.5) * h * 0.8,
+            8 + rndE() * 30, 2 + rndE() * 5, 0, 0, 7);
+          g.fill();
+        }
+      }, 1024, 64),
+      transparent: true, depthWrite: false }));
+  espuma.rotation.x = -Math.PI / 2;
+  espuma.position.set(0, -0.92, -17.2);
+  det.add(espuma);
+  // Armazém por dentro: prateleiras com caixas e luminárias penduradas.
+  const prateleiras = [], caixasPrat = [];
+  for (const px of [15, 19.8]) {
+    for (const nivel of [0.7, 1.6, 2.5])
+      prateleiras.push({ geo: new THREE.BoxGeometry(3, 0.09, 0.8),
+        x: px, y: nivel, z: 14.65 });
+    for (const dx of [-1.45, 1.45])
+      prateleiras.push({ geo: new THREE.BoxGeometry(0.09, 3, 0.8),
+        x: px + dx, y: 1.5, z: 14.65 });
+    const rndS = aleatorioSemeado(px * 100);
+    for (const nivel of [0.7, 1.6, 2.5])
+      for (let i = 0; i < 4; i++)
+        if (rndS() < 0.82)
+          caixasPrat.push({ geo: new THREE.BoxGeometry(0.62, 0.55, 0.62),
+            x: px - 1.1 + i * 0.72, y: nivel + 0.32, z: 14.65 });
+  }
+  det.add(meshFundido(prateleiras, matAcoAzul));
+  det.add(meshFundido(caixasPrat, mats["caixa-porto"]));
+  for (const lx of [16, 19, 22]) {
+    const pendente = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), matAco);
+    pendente.position.set(lx, 4.0, 16.8);
+    det.add(pendente);
+    const cupula = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.34, 18, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x2c5a8c, roughness: 0.5,
+        metalness: 0.5, side: THREE.DoubleSide }));
+    cupula.position.set(lx, 3.5, 16.8);
+    det.add(cupula);
+    const bulbo = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
+    bulbo.position.set(lx, 3.38, 16.8);
+    det.add(bulbo);
+    posicoesLuminarias.push([lx, 3.35, 16.8]);
+  }
+  // Empilhadeiras: banco, volante e giroflex aceso.
+  for (const [x, z] of Porto.EMPILHADEIRAS) {
+    const banco = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.9 }));
+    banco.position.set(x, 1.35, z + 0.35);
+    det.add(banco);
+    const giroflex = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffa02a }));
+    giroflex.position.set(x + 0.5, 2.45, z - 0.4);
+    det.add(giroflex);
+    posicoesLuminarias.push([x + 0.5, 2.5, z - 0.4]);
   }
   // Bandeira do porto no armazém (vento do fim de tarde).
   const bandeira = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5, 12, 6),
@@ -3845,6 +4102,7 @@ function montarCena(cenario) {
   grupoCidade = grupoDetalhes = grupoUltra = null;
   grupoHalos = grupoVolumetrico = null;
   poeiraAr = null;
+  texturaAguaPorto = null;
   grupoPipas = [];
   luzSpotLobby = null;
 
@@ -5466,6 +5724,10 @@ function loop(agora) {
     pipa.rotation.y = Math.sin(t * 0.5) * 0.5;
   }
 
+  if (texturaAguaPorto) { // água do porto ondulando devagar
+    texturaAguaPorto.cor.offset.x = (agora / 90000) % 1;
+    texturaAguaPorto.normal.offset.set((agora / 65000) % 1, (agora / 110000) % 1);
+  }
   atualizarEfeitos(dt, agora);
 
   if (fase === "jogando") {

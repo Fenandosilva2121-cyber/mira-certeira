@@ -112,10 +112,10 @@ function conteiner(x, z, yBase, altura, opcoes = {}) {
 // de manobra), "aberto" = túnel, número = pilha de 1 ou 2 contêineres.
 const COLUNAS_X = [-20, -12, -4, 4, 12, 20];
 const FILEIRAS = [
-  { z: -3.5, pilhas: [2, 1, "aberto", 2, 1, 2] },
+  { z: -3.5, pilhas: [2, 1, "aberto", 2, 2, 2] },
   { z: 1.5, pilhas: [1, 2, 1, 2, "aberto", 1] },
   { z: 6.5, pilhas: ["aberto", 1, 2, 1, 2, 0] },
-  { z: 11, pilhas: [1, 0, 2, "aberto", 1, 1] },
+  { z: 11, pilhas: [1, 1, 2, "aberto", 1, 1] },
 ];
 for (const fileira of FILEIRAS)
   fileira.pilhas.forEach((pilha, i) => {
@@ -124,7 +124,7 @@ for (const fileira of FILEIRAS)
       pilha === "aberto" ? 1 : pilha, { aberto: pilha === "aberto" });
   });
 // Convés: fileira de pilhas e um aberto como passagem.
-for (const [x, pilha] of [[-14, 1], [-6, 2], [2, "aberto"], [10, 2], [17.5, 1]])
+for (const [x, pilha] of [[-14, 1], [-6, 2], [2, "aberto"], [10, 2], [17.5, 2]])
   conteiner(x, -13, CONVES.y, pilha === "aberto" ? 1 : pilha,
     { aberto: pilha === "aberto" });
 
@@ -149,10 +149,47 @@ torreEscada(-4, 3.2, 4, 0, 2 * ALT_CONT,
 // Sul: topo da pilha de 2 em (-4,11).
 torreEscada(-11, -4.8, 8.8, 0, 2 * ALT_CONT,
   { x: -4, z: 8.8, y: 2 * ALT_CONT }, { x: -4, z: 11, y: 2 * ALT_CONT });
-// Convés: topo da pilha de 1 em (17.5,-13) a partir do convés.
-torreEscada(11, 16.7, -9.2, CONVES.y, CONVES.y + ALT_CONT,
-  { x: 17.5, z: -9.2, y: CONVES.y + ALT_CONT },
-  { x: 17.5, z: -13, y: CONVES.y + ALT_CONT });
+// Convés: topo da pilha de 2 em (17.5,-13) a partir do convés.
+torreEscada(11, 16.7, -9.2, CONVES.y, CONVES.y + 2 * ALT_CONT,
+  { x: 17.5, z: -9.2, y: CONVES.y + 2 * ALT_CONT },
+  { x: 17.5, z: -13, y: CONVES.y + 2 * ALT_CONT });
+// Cais: rampa longa até a rota alta do norte (topo de 4,-3.5), de onde
+// as pontes ligam 12 e 20 e a passarela alta cai no navio.
+torreEscada(-2, 3.4, -5.2, 0, 2 * ALT_CONT,
+  { x: 4, z: -5.2, y: 2 * ALT_CONT }, { x: 4, z: -3.5, y: 2 * ALT_CONT });
+// Sul: rampas pros topos das fileiras de baixo (oeste e leste), ligadas
+// por pontes — posição alta com cobertura, mas exposta dos dois lados.
+torreEscada(-23.2, -18.6, 13.2, 0, ALT_CONT,
+  { x: -17.8, z: 13.2, y: ALT_CONT }, { x: -20, z: 11, y: ALT_CONT });
+torreEscada(16.8, 21.4, 13.2, 0, ALT_CONT,
+  { x: 22.2, z: 13.2, y: ALT_CONT }, { x: 20, z: 11, y: ALT_CONT });
+
+// ---------- Pontes entre topos e passarelas altas pro navio ----------
+// Pranchas de aço entre pilhas da mesma altura: rota alta contínua sem
+// precisar descer pro corredor (exposta, sem cobertura no meio).
+export const PONTES = [];
+function ponte(x, z, w, d, y) {
+  const c = caixa(x, z, w, d, y - 0.18, y, "ponte-porto");
+  PONTES.push(c);
+  return c;
+}
+ponte(-8, -3.5, 2.3, 1.3, ALT_CONT);          // -12 <-> aberto -4
+ponte(8, -3.5, 2.3, 1.3, 2 * ALT_CONT);       // 4 <-> 12 (rota alta)
+ponte(16, -3.5, 2.3, 1.3, 2 * ALT_CONT);      // 12 <-> 20
+ponte(-16, 11, 2.3, 1.3, ALT_CONT);           // -20 <-> -12 (sul)
+ponte(16, 11, 2.3, 1.3, ALT_CONT);            // 12 <-> 20 (sul)
+ponte(13.7, -13, 1.9, 1.3, CONVES.y + 2 * ALT_CONT); // convés 10 <-> 17.5
+// Passarelas altas: do topo do pátio direto pro topo dos contêineres do
+// navio (sobe andando, sem descer pro cais) — duas, centro e oeste.
+// Rampa do convés pro topo do contêiner oeste do navio (liga a rota
+// alta oeste ao convés; sem ela o topo era beco).
+escada(-17, -13.4, -10.6, -9.7, "x", CONVES.y, CONVES.y + ALT_CONT, false);
+caixa(-12.8, -10.9, 1.7, 2.6, CONVES.y + ALT_CONT - 0.25,
+  CONVES.y + ALT_CONT, "patamar-porto");
+export const PASSARELAS_ALTAS = [
+  escada(2.9, 4.1, -11.9, -4.6, "z", 2 * ALT_CONT, CONVES.y + ALT_CONT, true),
+  escada(-17.6, -16.4, -11.9, -4.6, "z", 2 * ALT_CONT, CONVES.y + ALT_CONT, true),
+];
 
 // ---------- Armazém (sudeste, com interior e duas portas) ----------
 export const ARMAZEM = { x1: 13, x2: 25, z1: 14, z2: 19.5, altura: 4.4 };
@@ -163,12 +200,22 @@ export const ARMAZEM = { x1: 13, x2: 25, z1: 14, z2: 19.5, altura: 4.4 };
   caixa((18.7 + 21.5) / 2, z1, 21.5 - 18.7, 0.35, 0, altura, "armazem");
   caixa((23.7 + x2) / 2, z1, x2 - 23.7, 0.35, 0, altura, "armazem");
   caixa((x1 + x2) / 2, z2, x2 - x1, 0.35, 0, altura, "armazem");
-  caixa(x1, (z1 + z2) / 2, 0.35, z2 - z1, 0, altura, "armazem");
+  // Parede oeste com terceira porta (vão z 16.4–17.6).
+  caixa(x1, (z1 + 16.4) / 2, 0.35, 16.4 - z1, 0, altura, "armazem");
+  caixa(x1, (17.6 + z2) / 2, 0.35, z2 - 17.6, 0, altura, "armazem");
+  caixa(x1, 17, 0.35, 1.2, 2.6, altura, "armazem");
   caixa(x2, (z1 + z2) / 2, 0.35, z2 - z1, 0, altura, "armazem");
   caixa((x1 + x2) / 2, (z1 + z2) / 2, x2 - x1 + 0.5, z2 - z1 + 0.5,
     altura, altura + 0.3, "telhado-armazem");
+  // Mezanino ao longo da parede sul + rampa interna subindo andando:
+  // posição alta dentro do armazém, exposta pras duas portas do norte.
+  caixa(19, 18.8, 11, 1.2, 2.05, 2.25, "mezanino-porto");
+  escada(13.8, 18.6, 17.3, 18.1, "x", 0, 2.25, false);
+  // Escada externa na parede oeste até o telhado (forte, mas sem
+  // cobertura e com a rampa como único caminho de subida).
+  escada(11.7, 12.75, 14.2, 19.2, "z", 0, altura + 0.3, false);
   // Caixas e paletes lá dentro (cobertura).
-  for (const [x, z, h] of [[15.5, 17.8, 1.7], [19, 18.2, 1.15], [22.8, 17.6, 1.7],
+  for (const [x, z, h] of [[15.8, 16.2, 1.7], [19, 18.2, 1.15], [22.8, 17.6, 1.7],
                            [17.2, 15.8, 0.95], [21, 15.6, 0.95]])
     caixa(x, z, 1.5, 1.5, 0, h, "caixa-porto");
 }
@@ -188,13 +235,23 @@ for (const [x, z] of EMPILHADEIRAS) {
 }
 // Caixas, tonéis e barreiras nos corredores e no cais (sem fechar passagem).
 const COBERTURA = [
-  [-16, -5.2, "caixa-porto"], [0, -5.2, "tonel"], [16, -5.2, "caixa-porto"],
+  [-16, -5.2, "caixa-porto"], [16, -5.2, "caixa-porto"],
   [-8, -1, "tonel"], [20, -1, "caixa-porto"], [-16, 4, "caixa-porto"],
   [16, 4, "tonel"], [-14, 8.8, "tonel"], [8, 8.8, "caixa-porto"],
   [20, 8.8, "caixa-porto"], [-20, 14.5, "tonel"], [-9, 18, "caixa-porto"],
   [2, 18.2, "tonel"], [-24, 4, "caixa-porto"], [24, 1.5, "tonel"],
   [-6, -8.8, "caixa-porto"], [6, -8.8, "tonel"],
+  [-4, 18.2, "caixa-porto"], [12, 18.5, "tonel"], [-20, 13.2, "tonel"],
+  [6, 13.2, "caixa-porto"], [-24, -1, "tonel"], [24, 8.8, "tonel"],
 ];
+// Barreiras de concreto (cobertura baixa nas áreas abertas e no cais).
+export const BARREIRAS = [
+  [-8, 16.5, 2.6, 0.5], [4, 16.5, 2.6, 0.5], [-23.5, 8.8, 0.5, 2.6],
+  [23.5, 4, 0.5, 2.6], [-8, -6.0, 2.6, 0.5], [8, -6.0, 2.6, 0.5],
+  [0, 13.2, 2.6, 0.5], [-16, 18.5, 2.6, 0.5],
+];
+for (const [x, z, w, d] of BARREIRAS)
+  caixa(x, z, w, d, alturaSolo(x, z), alturaSolo(x, z) + 1.15, "barreira-porto");
 for (const [x, z, tipo] of COBERTURA) {
   const y = alturaSolo(x, z);
   if (tipo === "caixa-porto") {
@@ -220,8 +277,8 @@ export const NASCIMENTOS = [
   { x: -23.5, z: 17.5, y: 0 }, { x: -14, z: 18.5, y: 0 },
   { x: 5, z: 18.5, y: 0 }, { x: 18.8, z: 16.2, y: 0 },
   { x: -23.5, z: -5.6, y: 0 }, { x: 21, z: -5.8, y: 0 },
-  { x: -14.5, z: 4, y: 0 }, { x: 16, z: 8.8, y: 0 },
-  { x: -8, z: 11, y: 0 }, { x: 0, z: -1, y: 0 },
+  { x: -14.5, z: 4, y: 0 }, { x: 14.5, z: 8.8, y: 0 },
+  { x: -8, z: 11, y: 0 }, { x: -22.5, z: 6.5, y: 0 },
   { x: -20, z: -7.6, y: CONVES.y }, { x: 20, z: -7.6, y: CONVES.y },
   { x: -2, z: -9.2, y: CONVES.y }, { x: 14, z: -14.8, y: CONVES.y },
   { x: -14, z: -14.8, y: CONVES.y }, { x: 20.5, z: 18.8, y: 0 },
@@ -360,7 +417,7 @@ for (const c of CONTEINERES)
     NOS_BRUTOS.push([c.x - 3.7, c.z, c.y0], [c.x + 3.7, c.z, c.y0]);
   }
 // Armazém por dentro e nas portas.
-for (const [x, z] of [[17.6, 13.2], [17.6, 16.5], [19.5, 17.5], [22.6, 16.5], [22.6, 13.2], [19.5, 15.2], [15.2, 16.2]])
+for (const [x, z] of [[17.6, 13.2], [17.6, 16.5], [19.5, 17.5], [22.6, 16.5], [22.6, 13.2], [19.5, 15.2], [14.6, 16.2]])
   NOS_BRUTOS.push([x, z, 0]);
 // Convés e passarelas.
 for (const x of [-14, -6, 2, 10, 17, 20.5])
@@ -389,6 +446,29 @@ for (const e of ESCADAS_TOPO) {
   NOS_BRUTOS.push([e.pouso.x, e.pouso.z, e.pouso.y]);
   NOS_BRUTOS.push([e.alvo.x, e.alvo.z, e.alvo.y]);
 }
+// Topos ligados por pontes e passarelas altas (rota alta dos robôs).
+for (const [x, z, y] of [
+  [-12, -3.5, ALT_CONT], [-8, -3.5, ALT_CONT], [-4, -3.5, ALT_CONT],
+  [4, -3.5, 2 * ALT_CONT], [8, -3.5, 2 * ALT_CONT], [12, -3.5, 2 * ALT_CONT],
+  [16, -3.5, 2 * ALT_CONT], [20, -3.5, 2 * ALT_CONT], [-20, -3.5, 2 * ALT_CONT],
+  [-20, 11, ALT_CONT], [-16, 11, ALT_CONT], [-12, 11, ALT_CONT],
+  [12, 11, ALT_CONT], [16, 11, ALT_CONT], [20, 11, ALT_CONT],
+  [2, -13, CONVES.y + ALT_CONT], [-14, -13, CONVES.y + ALT_CONT],
+  [10, -13, CONVES.y + 2 * ALT_CONT], [13.7, -13, CONVES.y + 2 * ALT_CONT],
+  [17.5, -13, CONVES.y + 2 * ALT_CONT],
+]) NOS_BRUTOS.push([x, z, y]);
+for (const p of PASSARELAS_ALTAS) {
+  const cx = (p.x1 + p.x2) / 2;
+  for (const t of [0.3, 0.55, 0.8])
+    NOS_BRUTOS.push([cx, p.z2 + (p.z1 - p.z2) * t,
+      p.yBaixo + (p.yAlto - p.yBaixo) * t]);
+}
+NOS_BRUTOS.push([-15.2, -10.15, CONVES.y + 1.3], [-12.8, -10.9, CONVES.y + ALT_CONT]);
+// Armazém: porta oeste, mezanino, rampa interna e telhado.
+NOS_BRUTOS.push([12.2, 17, 0], [14.2, 17, 0], [19.5, 18.8, 2.25],
+  [22.5, 18.8, 2.25], [16.2, 17.7, 1.13], [12.2, 13.4, 0],
+  [12.2, 16.7, 2.35], [12.2, 18.6, 4.1], [14, 18.8, ARMAZEM.altura + 0.3],
+  [19, 16.8, ARMAZEM.altura + 0.3], [23, 15, ARMAZEM.altura + 0.3]);
 // Nó em cima de caixa/poste desliza pro ponto livre mais perto.
 for (const n of NOS_BRUTOS) {
   if (posicaoLivre(n[0], n[1], n[2])) continue;

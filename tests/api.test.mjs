@@ -1013,8 +1013,40 @@ test("porto: passarelas e torres de escada sobem andando, sem pular", () => {
       }, 7);
     assert.ok(r.y >= e.alvo.y - 0.05 &&
       Math.abs(r.x - e.alvo.x) < 3.05 && Math.abs(r.z - e.alvo.z) < 1.22,
-      `torre chega no topo ${JSON.stringify(e.alvo)}: ${JSON.stringify(r)}`);
+      `torre chega no topo ${JSON.stringify(e.alvo)}: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
   }
+});
+
+test("porto melhorado: pontes, rota alta, mezanino e telhado andando", () => {
+  assert.ok(Porto.PONTES.length >= 6, "pontes entre topos");
+  assert.equal(Porto.PASSARELAS_ALTAS.length, 2, "passarelas altas pro navio");
+  assert.ok(Porto.BARREIRAS.length >= 8, "cobertura de concreto espalhada");
+  const rumo = (alvo) => (pos) => {
+    const dx = alvo.x - pos.x, dz = alvo.z - pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    return { x: dx / dist, z: dz / dist };
+  };
+  // Rota alta: rampa do cais -> topo norte -> ponte -> passarela alta
+  // -> topo do contêiner do navio, tudo andando sem pular.
+  let r = simularAndando(Porto, { x: -2.8, z: -5.2, y: 0 }, rumo({ x: 4, z: -5.2 }), 4);
+  assert.ok(r.y >= 5.15, `rampa do cais chega na rota alta: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  r = simularAndando(Porto, { x: r.x, z: -3.5, y: r.y }, rumo({ x: 12, z: -3.5 }), 4);
+  assert.ok(r.x > 10 && r.y >= 5.15, `ponte norte atravessa no topo: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  r = simularAndando(Porto, { x: 3.5, z: -3.5, y: 5.2 }, rumo({ x: 3.5, z: -13 }), 5);
+  assert.ok(r.z < -11.5 && r.y >= 5.7, `passarela alta cai no navio: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  // Ponte sul entre topos.
+  r = simularAndando(Porto, { x: -20, z: 11, y: 2.6 }, rumo({ x: -12, z: 11 }), 4);
+  assert.ok(r.x > -13.5 && r.y >= 2.55, `ponte sul atravessa: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  // Mezanino do armazém pela rampa interna e telhado pela escada externa.
+  r = simularAndando(Porto, { x: 14.6, z: 17.7, y: 0.38 },
+    (pos) => pos.x < 18.8 ? rumo({ x: 19.5, z: 17.7 })(pos) : rumo({ x: 21, z: 18.8 })(pos), 5);
+  assert.ok(r.y >= 2.2 && r.x > 19, `mezanino alcançável: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  r = simularAndando(Porto, { x: 12.2, z: 13.4, y: 0 },
+    (pos) => pos.z < 18.9 ? { x: 0, z: 1 } : rumo({ x: 19, z: 16.8 })(pos), 7);
+  assert.ok(r.y >= 4.65 && r.x > 14, `telhado alcançável: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
+  // Porta oeste do armazém atravessa.
+  r = simularAndando(Porto, { x: 11.5, z: 17, y: 0 }, rumo({ x: 16, z: 17 }), 3);
+  assert.ok(r.x > 14.5, `porta oeste atravessa: ${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(1)}`);
 });
 
 test("porto: pública com robôs, privada pelo link sem robô, cenário no link", () => {
