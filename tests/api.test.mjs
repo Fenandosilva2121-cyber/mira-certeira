@@ -813,3 +813,26 @@ test("controles: esquerda só anda, direita só mira/atira (zonas por dedo)", ()
   const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/game.js", import.meta.url), "utf8");
   assert.ok(cliente.includes("criarGestorToques"), "cliente usa o roteador de toques");
 });
+
+test("controles: botões de tiro sempre no canto direito, andando ou parado", () => {
+  // Bug do print de 27/12/2026: ao tocar pra andar, o joystick vira
+  // absolute e sai do fluxo flex; com justify-content: space-between
+  // sobrava só .botoes-acao, que ia parar na esquerda, embaixo do
+  // joystick. O cluster precisa estar ancorado à direita por si só.
+  const css = readFileSync(new URL("../public/jogos/tiro-no-predio/styles.css", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  assert.ok(/\.botoes-acao \{[^}]*margin-left: auto/.test(css),
+    "cluster de botões ancorado à direita independente do joystick");
+  // CORRER mora dentro do cluster e ancora pela direita, nunca por
+  // left fixo relativo à tela inteira.
+  const cluster = html.slice(html.indexOf('class="botoes-acao"'));
+  for (const id of ["btn-correr", "btn-recarregar", "btn-pular", "btn-atirar"]) {
+    assert.ok(cluster.includes(`id="${id}"`), `${id} dentro de .botoes-acao`);
+  }
+  assert.ok(/\.ctl-correr \{[^}]*right:/.test(css), "CORRER ancorado pela direita do cluster");
+  assert.ok(!/\.ctl-correr \{[^}]*left:/.test(css), "CORRER sem left fixo");
+  assert.ok(!/\.ctl-correr \{ left:/.test(css), "media query do CORRER também pela direita");
+  // Tela baixa deitada mantém o cluster ancorado (só encolhe).
+  assert.ok(/max-height: 430px\) \{\s*\.botoes-acao \{ width: 208px/.test(css),
+    "media query de tela baixa mantém o cluster");
+});

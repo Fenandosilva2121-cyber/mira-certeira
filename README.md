@@ -108,7 +108,10 @@ que começa na metade esquerda é só joystick e nunca gira a câmera nem
 arrasta a mira (que fica fixa no centro, só abre ao mover/atirar),
 toque na metade direita fora dos botões é só mirar e cada botão captura
 o próprio dedo — a área de mira/tiro fica sempre no lado direito, sem
-inércia de câmera ao soltar o dedo de mirar; no PC, WASD + mouse (clique atira), R, Espaço,
+inércia de câmera ao soltar o dedo de mirar. O cluster de botões é
+ancorado no canto inferior direito (`margin-left: auto`, CORRER dentro
+dele) pra não pular pra esquerda quando o joystick flutua ao andar —
+bug do print de 27/12/2026; no PC, WASD + mouse (clique atira), R, Espaço,
 Shift corre, Tab placar. **Upgrade visual estilo CS 1.6 remasterizado**
 (27/12/2026, só visual/HUD — mecânica, controles, mapas e balanceamento
 intactos): HUD clássico com radar verde circular em cima à esquerda,
