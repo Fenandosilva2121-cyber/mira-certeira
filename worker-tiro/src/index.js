@@ -54,6 +54,7 @@ export class SalaTiro {
     this.ctx = ctx;
     this.env = env;
     this.sockets = new Map(); // id do jogador -> WebSocket
+    this.filaPersistir = Promise.resolve(); // serializa gravações do estado
     this.sala = new LogicaSalaTiro({
       enviar: (destino, msg) => this.enviar(destino, msg),
     });
@@ -97,7 +98,16 @@ export class SalaTiro {
     }
   }
 
-  async persistir() {
+  // Alarme e entrada de jogador podem pedir gravação ao mesmo tempo;
+  // sem fila, duas escritas concorrentes derrubavam a sala (o 2º
+  // jogador da sala privada caía no handshake e só entrava no retry).
+  persistir() {
+    const rodar = () => this.persistirAgora();
+    this.filaPersistir = this.filaPersistir.then(rodar, rodar);
+    return this.filaPersistir;
+  }
+
+  async persistirAgora() {
     const s = this.sala;
     await this.ctx.storage.put("estado", {
       cenario: s.cenario, privada: s.privada, tempoRestanteMs: s.tempoRestanteMs,
