@@ -605,7 +605,7 @@ test("sala na favela: robôs completam, tiro acerta, mata, renasce e parede bloq
 // step-up do mapa e snap suave no chão da escada. Se uma rota travar
 // aqui, trava no celular do Fernando também.
 import * as PredioMapa from "../worker-tiro/src/predio.js";
-import { vetorJoystick, entradaMovimento } from "../public/jogos/tiro-no-predio/controles.js";
+import { vetorJoystick, entradaMovimento, criarGestorToques } from "../public/jogos/tiro-no-predio/controles.js";
 
 function simularAndando(mapa, ini, dir, segundos, { dt = 1 / 60, velMax = 5.4, pularEm = -1 } = {}) {
   let { x, z, y } = ini;
@@ -759,4 +759,57 @@ test("controles: joystick com zona morta, corrida e strafe/ré livres", () => {
     assert.ok(html.includes(rotulo), `botão ${rotulo} rotulado`);
   const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/game.js", import.meta.url), "utf8");
   assert.ok(cliente.includes("setPointerCapture"), "multitoque com captura de ponteiro");
+});
+
+test("controles: esquerda só anda, direita só mira/atira (zonas por dedo)", () => {
+  // Réplica do cliente: só ação "mirar" gira yaw/pitch; a mira visual
+  // fica no centro (CSS) e só abre — posição nunca segue o joystick.
+  const gestor = criarGestorToques();
+  const LARGURA = 1000; // palco deitado de mentira
+  let yaw = 1.2, pitch = 0.1;
+  const aplicar = (acao) => {
+    if (acao?.tipo === "mirar") { yaw -= acao.dx * 0.0048; pitch -= acao.dy * 0.0041; }
+    return acao;
+  };
+  // Polegar esquerdo andando em todas as direções, inclusive
+  // deslizando pra metade direita: anda, mas NÃO gira a câmera.
+  assert.equal(gestor.comecar(1, 200, 300, LARGURA), "joystick");
+  for (const [x, y] of [[200, 240], [260, 300], [140, 300], [200, 360], [700, 300], [200, 300]]) {
+    const acao = aplicar(gestor.mover(1, x, y));
+    assert.equal(acao.tipo, "joystick", `esquerda em (${x},${y}) continua joystick`);
+  }
+  assert.equal(yaw, 1.2, "joystick não gira o yaw");
+  assert.equal(pitch, 0.1, "joystick não gira o pitch");
+  const frente = gestor.mover(1, 200, 246);
+  assert.ok(frente.joy.y < -0.99, "empurrar pra cima anda pra frente");
+  // Segundo dedo na esquerda não rouba o joystick.
+  assert.equal(gestor.comecar(9, 100, 300, LARGURA), null);
+  // Polegar direito arrastando mira, sem andar — ao mesmo tempo.
+  assert.equal(gestor.comecar(2, 800, 300, LARGURA), "mirar");
+  const olhou = aplicar(gestor.mover(2, 860, 270));
+  assert.equal(olhou.tipo, "mirar");
+  assert.ok(yaw < 1.2 && pitch > 0.1, "arrastar à direita gira a câmera");
+  const yawDepois = yaw;
+  aplicar(gestor.mover(1, 140, 300)); // strafe enquanto mira
+  assert.equal(yaw, yawDepois, "andar mirando não arrasta a mira");
+  // Botão ATIRAR captura o dedo: arrastar nele nunca vira mirar.
+  assert.equal(gestor.comecar(3, 920, 380, LARGURA, { botao: "atirar" }), "botao");
+  const noBotao = aplicar(gestor.mover(3, 700, 200));
+  assert.equal(noBotao.tipo, "botao");
+  assert.equal(yaw, yawDepois, "dedo no ATIRAR não gira a câmera");
+  assert.equal(gestor.comecar(4, 760, 380, LARGURA, { botao: "pular" }), "botao",
+    "pular ao mesmo tempo que anda + mira + atira");
+  // Fronteira exata: esquerda do centro anda, centro pra direita mira.
+  gestor.terminar(1); gestor.terminar(2); gestor.terminar(3); gestor.terminar(4);
+  assert.equal(gestor.comecar(5, 499, 300, LARGURA), "joystick");
+  gestor.terminar(5);
+  assert.equal(gestor.comecar(6, 500, 300, LARGURA), "mirar");
+  gestor.terminar(6);
+  // Zona do joystick cobre a metade esquerda inteira e a mira é fixa
+  // no centro da tela no CSS (só a abertura muda, nunca a posição).
+  const css = readFileSync(new URL("../public/jogos/tiro-no-predio/styles.css", import.meta.url), "utf8");
+  assert.ok(/#zona-joystick \{[^}]*width: 50%/.test(css), "joystick ocupa a metade esquerda");
+  assert.ok(/\.mira \{[^}]*left: 50%; top: 50%/.test(css), "mira fixa no centro");
+  const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/game.js", import.meta.url), "utf8");
+  assert.ok(cliente.includes("criarGestorToques"), "cliente usa o roteador de toques");
 });

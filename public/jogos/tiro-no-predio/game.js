@@ -7,7 +7,7 @@
 // resposta imediata e confirma pelo evento do servidor.
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
-import { vetorJoystick, entradaMovimento as entradaPura } from "./controles.js";
+import { entradaMovimento as entradaPura, criarGestorToques } from "./controles.js";
 
 const MAPAS = { predio: Predio, favela: Favela };
 const { CAIXAS, ANDAR_Y, OLHO } = Predio; // construção visual do prédio
@@ -3841,39 +3841,49 @@ window.addEventListener("keyup", (e) => {
 
 let joy = { x: 0, y: 0, mag: 0, correndo: false };
 let correrBotao = false;
+// Roteador de toques: esquerda só anda, direita só mira/atira, cada
+// dedo travado na sua função pelo pointerId até soltar (controles.js).
+const gestorToques = criarGestorToques();
+const coordPalco = (e) => {
+  const r = $("palco").getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top, largura: r.width };
+};
 {
   // Joystick flutuante na metade esquerda: nasce onde o polegar toca.
   // Empurrar pra cima = frente, pra baixo = ré, pros lados = strafe —
-  // tudo relativo ao olhar, sem precisar virar a câmera.
+  // tudo relativo ao olhar, sem virar a câmera nem arrastar a mira.
   const joyEl = $("joystick"), bola = $("joystick-bola"), zona = $("zona-joystick");
   const RAIO_JOY = 54;
-  let joyId = null, origemX = 0, origemY = 0;
   const moverJoy = (e) => {
-    joy = vetorJoystick(e.clientX - origemX, e.clientY - origemY, RAIO_JOY);
+    const c = coordPalco(e);
+    const acao = gestorToques.mover(e.pointerId, c.x, c.y, RAIO_JOY);
+    if (acao?.tipo !== "joystick") return;
+    joy = acao.joy;
     if (joy.mag > 0.3) usarDica("joystick");
     bola.style.transform =
       `translate(${joy.x * 42}px, ${joy.y * 42}px)`;
     joyEl.classList.toggle("correndo", joy.correndo || correrBotao);
   };
   zona.addEventListener("pointerdown", (e) => {
-    if (joyId !== null) return;
+    const c = coordPalco(e);
+    if (gestorToques.comecar(e.pointerId, c.x, c.y, c.largura) !== "joystick") return;
     e.preventDefault();
-    joyId = e.pointerId;
-    origemX = e.clientX; origemY = e.clientY;
+    inerciaYaw = 0; inerciaPitch = 0; // câmera não continua girando sozinha
     const r = $("controles").getBoundingClientRect();
     joyEl.style.position = "absolute";
     joyEl.style.left = `${e.clientX - r.left}px`;
     joyEl.style.top = `${e.clientY - r.top}px`;
     joyEl.classList.add("flutuando");
-    try { zona.setPointerCapture(joyId); } catch { /* move ainda funciona */ }
+    try { zona.setPointerCapture(e.pointerId); } catch { /* move ainda funciona */ }
     moverJoy(e);
   });
   zona.addEventListener("pointermove", (e) => {
-    if (e.pointerId === joyId) { e.preventDefault(); moverJoy(e); }
+    if (gestorToques.tipoDe(e.pointerId) === "joystick") { e.preventDefault(); moverJoy(e); }
   });
   const soltarJoy = (e) => {
-    if (e.pointerId !== joyId) return;
-    joyId = null; joy = { x: 0, y: 0, mag: 0, correndo: false };
+    if (gestorToques.tipoDe(e.pointerId) !== "joystick") return;
+    gestorToques.terminar(e.pointerId);
+    joy = { x: 0, y: 0, mag: 0, correndo: false };
     joyEl.classList.remove("correndo");
     bola.style.transform = "";
     joyEl.style.position = ""; joyEl.style.left = ""; joyEl.style.top = "";
@@ -3890,46 +3900,58 @@ let correrBotao = false;
 let segurandoAtirar = false;
 {
   const btnAtirar = $("btn-atirar");
-  let tiroId = null;
   const comecar = (e) => {
+    // Botão captura o próprio dedo no roteador: arrastar o dedo no
+    // ATIRAR nunca vira mirar, e um segundo dedo não rouba o tiro.
+    if (gestorToques.comecar(e.pointerId, 0, 0, 1, { botao: "atirar" }) !== "botao") return;
     e.preventDefault();
-    tiroId = e.pointerId;
-    try { btnAtirar.setPointerCapture(tiroId); } catch { /* segue sem */ }
+    try { btnAtirar.setPointerCapture(e.pointerId); } catch { /* segue sem */ }
     segurandoAtirar = true;
     btnAtirar.classList.add("pressionado");
     ctxAudio();
   };
   const parar = (e) => {
-    if (tiroId !== null && e.pointerId !== tiroId) return;
+    if (gestorToques.botaoDe(e.pointerId) !== "atirar") return;
     e.preventDefault();
-    tiroId = null;
+    gestorToques.terminar(e.pointerId);
     segurandoAtirar = false;
     btnAtirar.classList.remove("pressionado");
   };
   btnAtirar.addEventListener("pointerdown", comecar);
   btnAtirar.addEventListener("pointerup", parar);
   btnAtirar.addEventListener("pointercancel", parar);
-  const apertar = (id, acao) => {
+  const apertar = (id, nome, acao) => {
     const btn = $(id);
     btn.addEventListener("pointerdown", (e) => {
+      if (gestorToques.comecar(e.pointerId, 0, 0, 1, { botao: nome }) !== "botao") return;
       e.preventDefault();
       try { btn.setPointerCapture(e.pointerId); } catch { /* segue sem */ }
       btn.classList.add("pressionado");
       acao();
     });
     for (const ev of ["pointerup", "pointercancel"])
-      btn.addEventListener(ev, () => btn.classList.remove("pressionado"));
+      btn.addEventListener(ev, (e) => {
+        if (gestorToques.botaoDe(e.pointerId) !== nome) return;
+        gestorToques.terminar(e.pointerId);
+        btn.classList.remove("pressionado");
+      });
   };
-  apertar("btn-recarregar", tentarRecarregar);
-  apertar("btn-pular", tentarPular);
+  apertar("btn-recarregar", "recarregar", tentarRecarregar);
+  apertar("btn-pular", "pular", tentarPular);
   // Correr é liga/desliga: toca uma vez e corre até tocar de novo
   // (empurrar o joystick até o fim também corre, como antes).
   $("btn-correr").addEventListener("pointerdown", (e) => {
+    if (gestorToques.comecar(e.pointerId, 0, 0, 1, { botao: "correr" }) !== "botao") return;
     e.preventDefault();
     correrBotao = !correrBotao;
     $("btn-correr").classList.toggle("ligado", correrBotao);
     if (correrBotao) toast("🏃 Correndo! Toque de novo pra andar.", 1400);
   });
+  for (const ev of ["pointerup", "pointercancel"])
+    $("btn-correr").addEventListener(ev, (e) => {
+      if (gestorToques.botaoDe(e.pointerId) === "correr")
+        gestorToques.terminar(e.pointerId);
+    });
 }
 
 // Arrastar na metade direita = olhar/mirar. No PC, clique trava o mouse
@@ -3952,8 +3974,10 @@ const PITCH_MAX = 1.25;
   tela.addEventListener("pointerdown", (e) => {
     if (fase !== "jogando") return;
     if (e.pointerType !== "mouse") {
-      const r = $("palco").getBoundingClientRect();
-      if (e.clientX < r.left + r.width / 2) return;
+      // Área de mira/tiro é sempre o lado direito: toque que começa na
+      // metade esquerda é do joystick e nunca gira a câmera.
+      const c = coordPalco(e);
+      if (gestorToques.comecar(e.pointerId, c.x, c.y, c.largura) !== "mirar") return;
     } else {
       if (!ehToque && renderer?.domElement.requestPointerLock &&
           document.pointerLockElement !== renderer.domElement) {
@@ -3972,14 +3996,30 @@ const PITCH_MAX = 1.25;
   tela.addEventListener("pointermove", (e) => {
     if (e.pointerId !== arrastandoOlhar) return;
     if (document.pointerLockElement === renderer?.domElement) return;
-    aplicarOlhar(e.clientX - ultimoX, e.clientY - ultimoY, performance.now());
-    ultimoX = e.clientX; ultimoY = e.clientY;
+    if (e.pointerType === "mouse") {
+      aplicarOlhar(e.clientX - ultimoX, e.clientY - ultimoY, performance.now());
+      ultimoX = e.clientX; ultimoY = e.clientY;
+      return;
+    }
+    // Só o dedo registrado como "mirar" gira a câmera; o dedo do
+    // joystick e o dos botões nunca passam por aqui.
+    const c = coordPalco(e);
+    const acao = gestorToques.mover(e.pointerId, c.x, c.y);
+    if (acao?.tipo !== "mirar") return;
+    aplicarOlhar(acao.dx, acao.dy, performance.now());
   });
   for (const ev of ["pointerup", "pointercancel"])
     tela.addEventListener(ev, (e) => {
       if (e.pointerType === "mouse") segurandoAtirar = false;
       if (e.pointerId !== arrastandoOlhar) return;
       arrastandoOlhar = null;
+      if (e.pointerType !== "mouse") {
+        gestorToques.terminar(e.pointerId);
+        // Sem inércia no toque: soltou o dedo de mirar, a câmera para
+        // na hora — não continua girando enquanto anda no joystick.
+        inerciaYaw = 0; inerciaPitch = 0;
+        return;
+      }
       if (Math.abs(inerciaYaw) < 0.4) inerciaYaw = 0;
       if (Math.abs(inerciaPitch) < 0.4) inerciaPitch = 0;
       inerciaYaw = Math.max(-2.6, Math.min(2.6, inerciaYaw));

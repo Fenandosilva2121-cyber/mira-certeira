@@ -198,9 +198,11 @@ body {
 @media (pointer: coarse) and (hover: none) {
   body.jogando .controles { display: flex; }
 }
-/* Zona grande na metade esquerda: o joystick nasce onde o polegar toca */
+/* Metade esquerda inteira é só do joystick: o joystick nasce onde o
+   polegar toca e nenhum toque esquerdo cai na área de mirar/tiro, que
+   fica sempre no lado direito (correção de 27/12/2026). */
 #zona-joystick {
-  position: absolute; left: 0; bottom: 0; width: 44%; height: 100%; min-height: 62vh;
+  position: absolute; left: 0; bottom: 0; width: 50%; height: 100dvh;
   pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .joystick {
