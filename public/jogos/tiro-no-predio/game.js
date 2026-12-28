@@ -7,13 +7,14 @@
 // resposta imediata e confirma pelo evento do servidor.
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
+import * as Porto from "./porto.js";
 import { entradaMovimento as entradaPura, criarGestorToques } from "./controles.js";
 import {
   CENARIOS_SALA, gerarLinkSala, interpretarLinkSala, nomeSalaDoCodigo,
   normalizarCodigoSala, textoConviteSala,
 } from "./sala-link.js";
 
-const MAPAS = { predio: Predio, favela: Favela };
+const MAPAS = { predio: Predio, favela: Favela, porto: Porto };
 const { CAIXAS, ANDAR_Y, OLHO } = Predio; // construção visual do prédio
 const direcaoOlhar = Predio.direcaoOlhar;
 
@@ -233,7 +234,7 @@ async function pedirPaisagem() {
 
 // ---------- Escolha de cenário e de sala ----------
 function selecionarCenario(cenario, reconstruir = true) {
-  const novo = cenario === "favela" ? "favela" : "predio";
+  const novo = ["favela", "porto"].includes(cenario) ? cenario : "predio";
   // Trocou o cenário depois de gerar o link: o link antigo não vale mais
   // pra escolha nova, então some a caixa e ele cria de novo num toque.
   if (salaCriada && novo !== salaCriada.cenario) invalidarSalaCriada();
@@ -484,9 +485,9 @@ $("btn-jogar").addEventListener("click", () => {
     tentativasPublica = 0;
     // Pública do prédio mantém o nome antigo (cliente em cache não quebra);
     // a da favela é separada pra só juntar quem escolheu o mesmo cenário.
-    salaNome = cenarioEscolhido === "favela" ? "publica-favela" : "publica";
-    salaRotulo = cenarioEscolhido === "favela"
-      ? "🌎 Sala pública · 🏘️ Favela" : "🌎 Sala pública · 🏢 Prédio";
+    salaNome = { predio: "publica", favela: "publica-favela",
+      porto: "publica-porto" }[cenarioEscolhido];
+    salaRotulo = `🌎 Sala pública · ${CENARIOS_SALA[cenarioEscolhido].rotulo}`;
   }
   conectar(nome);
 });
@@ -543,9 +544,8 @@ function tratarMensagem(msg, nome) {
     case "erro":
       if (msg.erro === "lotada" && modoSala === "publica" && tentativasPublica < 4) {
         tentativasPublica++;
-        salaNome = cenarioEscolhido === "favela"
-          ? `publica-favela-${tentativasPublica + 1}`
-          : `publica-${tentativasPublica + 1}`;
+        salaNome = `${{ predio: "publica", favela: "publica-favela",
+          porto: "publica-porto" }[cenarioEscolhido]}-${tentativasPublica + 1}`;
         salaRotulo = `🌎 Sala pública ${tentativasPublica + 1}`;
         conectar(nome);
       } else {
@@ -627,7 +627,7 @@ function tratarMensagem(msg, nome) {
       pontuacaoEnviada = false;
       voteiDenovo = false;
       eu.abates = 0; eu.mortes = 0;
-      banner((cenarioAtual === "favela" ? "🏘️" : "🏢") + " Nova partida! Primeiro a " + (msg.meta || meta) + " abates vence!", true, 2400);
+      banner(({ favela: "🏘️", porto: "⚓" }[cenarioAtual] || "🏢") + " Nova partida! Primeiro a " + (msg.meta || meta) + " abates vence!", true, 2400);
       somRenascer();
       break;
   }
@@ -3212,6 +3212,599 @@ function construirAtmosferaFavela() {
   grupoVolumetrico.add(pontos);
 }
 
+// ---------- Cenário ⚓ Porto: doca de contêineres + navio cargueiro ----------
+// Fim de tarde dourado sobre o cais: pilhas coloridas formando o
+// labirinto, guindastes de pórtico, navio atracado com convés jogável,
+// água brilhando e gaivotas. Tudo procedural, caixas do mapa fundidas
+// por tipo (poucos draw calls), igual à favela.
+const CORES_CONTEINER = ["#b8432f", "#2563a8", "#2e7d4f", "#c76a1e",
+  "#7a4a8c", "#1f7a7a", "#8c2f3e", "#4a5a68"];
+function texturaConteiner(cor, rotulo) {
+  return texturaCanvas((g, w, h) => {
+    g.fillStyle = cor; g.fillRect(0, 0, w, h);
+    // Nervuras verticais do aço corrugado.
+    for (let x = 0; x < w; x += 32) {
+      const grad = g.createLinearGradient(x, 0, x + 32, 0);
+      grad.addColorStop(0, "rgba(0,0,0,.34)");
+      grad.addColorStop(0.45, "rgba(255,255,255,.16)");
+      grad.addColorStop(1, "rgba(0,0,0,.30)");
+      g.fillStyle = grad; g.fillRect(x, 0, 32, h);
+    }
+    g.fillStyle = "rgba(0,0,0,.45)";
+    g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16);
+    // Ferrugem e sujeira embaixo.
+    ruido(g, w, h, ["rgba(70,40,20,.5)", "rgba(0,0,0,.4)", "rgba(255,255,255,.18)"], 900, 3);
+    const gradSujeira = g.createLinearGradient(0, h * 0.7, 0, h);
+    gradSujeira.addColorStop(0, "rgba(40,26,16,0)");
+    gradSujeira.addColorStop(1, "rgba(40,26,16,.55)");
+    g.fillStyle = gradSujeira; g.fillRect(0, h * 0.7, w, h * 0.3);
+    // Letreiro da companhia e número do contêiner.
+    g.fillStyle = "rgba(255,255,255,.92)";
+    g.font = "900 54px system-ui";
+    g.fillText(rotulo, 30, 84);
+    g.font = "700 30px ui-monospace, monospace";
+    g.fillStyle = "rgba(255,255,255,.75)";
+    g.fillText("JDGU 202612-7", 32, 128);
+    g.fillText("MAX 30480 KG", 32, h - 34);
+  }, 512, 256);
+}
+function construirPorto() {
+  const grupo = new THREE.Group();
+  grupoDetalhes = new THREE.Group();
+  grupoUltra = new THREE.Group();
+  grupoDetalhes.add(grupoUltra);
+  grupo.add(grupoDetalhes);
+  const rotulos = ["JOGOSDAQUI", "PORTO SUL", "CARGO JD", "ATLÂNTICO",
+    "DOCAS", "MARÉ ALTA", "NAVEGANTES", "CABOTAGEM"];
+  const mats = {};
+  CORES_CONTEINER.forEach((cor, i) => {
+    mats[`conteiner-${i}`] = new THREE.MeshStandardMaterial({
+      map: texturaConteiner(cor, rotulos[i]),
+      normalMap: mapaNormal((g, w, h) => {
+        for (let x = 0; x < w; x += 32) {
+          g.fillStyle = "#b0b0b0"; g.fillRect(x + 6, 0, 12, h);
+          g.fillStyle = "#505050"; g.fillRect(x + 22, 0, 8, h);
+        }
+      }, 512, 256, 2.6),
+      roughness: 0.62, metalness: 0.35, envMapIntensity: 0.7,
+    });
+  });
+  const matAco = new THREE.MeshStandardMaterial({
+    color: 0x3d4a56, roughness: 0.45, metalness: 0.8, envMapIntensity: 0.9 });
+  const matAcoAzul = new THREE.MeshStandardMaterial({
+    color: 0x2c5a8c, roughness: 0.5, metalness: 0.6, envMapIntensity: 0.8 });
+  mats.conves = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#37424c"; g.fillRect(0, 0, w, h);
+      ruido(g, w, h, ["#424f5a", "#2e3841", "#4a4238"], 2400, 3);
+      g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 3;
+      for (let i = 0; i <= 4; i++) {
+        g.beginPath(); g.moveTo(i * w / 4, 0); g.lineTo(i * w / 4, h); g.stroke();
+        g.beginPath(); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke();
+      }
+      g.fillStyle = "rgba(240,200,80,.85)";
+      g.fillRect(0, h - 22, w, 10); // faixa de segurança da borda
+    }, 512, 512),
+    roughness: 0.72, metalness: 0.45, envMapIntensity: 0.6 });
+  mats["navio-castelo"] = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#e8ecf0"; g.fillRect(0, 0, w, h);
+      ruido(g, w, h, ["#d4dae0", "#c2cad2"], 700, 3);
+      g.fillStyle = "#1d3a5a"; g.fillRect(0, 0, w, 54); // faixa da ponte
+      g.fillStyle = "#9fd4e8";
+      for (let x = 18; x < w - 30; x += 62) g.fillRect(x, 14, 44, 28);
+      g.fillStyle = "#28425e";
+      for (let y = 110; y < h - 40; y += 74)
+        for (let x = 26; x < w - 30; x += 74) {
+          g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill();
+        }
+      g.fillStyle = "#b8432f"; g.fillRect(0, h - 30, w, 30);
+    }, 512, 512),
+    roughness: 0.55, metalness: 0.25, envMapIntensity: 0.7 });
+  mats["navio-teto"] = matAco;
+  mats["mureta-navio"] = new THREE.MeshStandardMaterial({
+    color: 0xd8dee4, roughness: 0.5, metalness: 0.5, envMapIntensity: 0.7 });
+  mats.armazem = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#5a6a76"; g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 24) {
+        g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x, 0, 7, h);
+        g.fillStyle = "rgba(255,255,255,.13)"; g.fillRect(x + 10, 0, 6, h);
+      }
+      ruido(g, w, h, ["rgba(80,50,30,.45)", "rgba(0,0,0,.35)"], 800, 3);
+      g.fillStyle = "rgba(240,200,80,.9)"; g.fillRect(0, h - 18, w, 8);
+    }, 512, 256),
+    roughness: 0.7, metalness: 0.4, envMapIntensity: 0.55 });
+  mats["telhado-armazem"] = new THREE.MeshStandardMaterial({
+    color: 0x46525c, roughness: 0.8, metalness: 0.35, envMapIntensity: 0.5 });
+  mats["caixa-porto"] = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#9a7448"; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 42) {
+        g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, y, w, 4);
+        g.fillStyle = "rgba(255,230,190,.16)"; g.fillRect(0, y + 5, w, 8);
+      }
+      ruido(g, w, h, ["#86643c", "#b08a58"], 900, 3);
+      g.strokeStyle = "rgba(60,40,20,.8)"; g.lineWidth = 14;
+      g.strokeRect(7, 7, w - 14, h - 14);
+    }, 256, 256),
+    roughness: 0.9, envMapIntensity: 0.35 });
+  mats.tonel = new THREE.MeshStandardMaterial({
+    map: texturaCanvas((g, w, h) => {
+      g.fillStyle = "#27548c"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#e8e4da"; g.fillRect(0, h * 0.36, w, h * 0.2);
+      g.fillStyle = "rgba(0,0,0,.4)";
+      g.fillRect(0, h * 0.16, w, 8); g.fillRect(0, h * 0.72, w, 8);
+      ruido(g, w, h, ["rgba(90,50,25,.5)", "rgba(0,0,0,.3)"], 500, 3);
+    }, 256, 256),
+    roughness: 0.55, metalness: 0.5, envMapIntensity: 0.7 });
+  mats.empilhadeira = new THREE.MeshStandardMaterial({
+    color: 0xe8a81c, roughness: 0.5, metalness: 0.35, envMapIntensity: 0.8 });
+  mats["empilhadeira-mastro"] = matAco;
+  mats["guindaste-perna"] = matAcoAzul;
+  mats["torre-luz"] = matAco;
+  mats["patamar-porto"] = matAco;
+  mats["degrau-porto"] = new THREE.MeshStandardMaterial({
+    color: 0x54626e, roughness: 0.6, metalness: 0.65, envMapIntensity: 0.7 });
+
+  // Caixas do mapa fundidas por tipo.
+  const porTipo = new Map();
+  for (const c of Porto.CAIXAS) {
+    if (c.tipo === "limite") continue;
+    if (!porTipo.has(c.tipo)) porTipo.set(c.tipo, []);
+    porTipo.get(c.tipo).push(c);
+  }
+  for (const [tipo, caixas] of porTipo) {
+    const mesh = new THREE.Mesh(geometriaFundida(caixas, 3.0),
+      mats[tipo] || matAco);
+    mesh.castShadow = tipo !== "degrau-porto";
+    mesh.receiveShadow = true;
+    grupo.add(mesh);
+  }
+
+  const chaoPlano = (x, z, w, d, y, material) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y, z);
+    m.receiveShadow = true;
+    grupo.add(m);
+    return m;
+  };
+  // Pátio de concreto com marcações de vaga, faixas e travessia.
+  const texPatio = texturaCanvas((g, w, h) => {
+    g.fillStyle = "#7d7f7c"; g.fillRect(0, 0, w, h);
+    ruido(g, w, h, ["#6e706c", "#8b8d89", "#5f615e", "#96988f"], 5200, 3);
+    g.strokeStyle = "rgba(0,0,0,.32)"; g.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) {
+      g.beginPath(); g.moveTo(i * w / 8, 0); g.lineTo(i * w / 8, h); g.stroke();
+      g.beginPath(); g.moveTo(0, i * h / 8); g.lineTo(w, i * h / 8); g.stroke();
+    }
+    g.strokeStyle = "rgba(245,205,70,.9)"; g.lineWidth = 7;
+    g.setLineDash([34, 22]);
+    g.beginPath(); g.moveTo(0, h * 0.32); g.lineTo(w, h * 0.32); g.stroke();
+    g.beginPath(); g.moveTo(0, h * 0.68); g.lineTo(w, h * 0.68); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "rgba(245,245,240,.85)";
+    for (let i = 0; i < 7; i++) g.fillRect(w * 0.46, h * 0.36 + i * h * 0.045, w * 0.08, h * 0.026);
+    g.font = "900 64px system-ui";
+    g.fillStyle = "rgba(245,205,70,.75)";
+    g.fillText("DOCA 7", w * 0.06, h * 0.94);
+  }, 1024, 1024);
+  chaoPlano(0, 6.75, 52, 26.5, 0.01, new THREE.MeshStandardMaterial({
+    map: texPatio, roughness: 0.94, envMapIntensity: 0.35 }));
+  // Água em volta do navio e além do cais, com brilho do fim de tarde.
+  const texAgua = texturaCanvas((g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#1d5a74");
+    grad.addColorStop(0.55, "#24708c");
+    grad.addColorStop(1, "#2e86a0");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const rndA = aleatorioSemeado(4242);
+    for (let i = 0; i < 420; i++) {
+      g.strokeStyle = `rgba(${200 + rndA() * 55},${225 + rndA() * 30},255,${0.12 + rndA() * 0.4})`;
+      g.lineWidth = 1.6 + rndA() * 2.4;
+      const x = rndA() * w, y = rndA() * h, comp = 14 + rndA() * 52;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + comp, y); g.stroke();
+    }
+    for (let i = 0; i < 90; i++) { // reflexo dourado do sol
+      g.strokeStyle = `rgba(255,${180 + rndA() * 50},110,${0.25 + rndA() * 0.5})`;
+      g.lineWidth = 2 + rndA() * 3;
+      const x = rndA() * w, y = rndA() * h;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20 + rndA() * 60, y); g.stroke();
+    }
+  }, 1024, 512);
+  texAgua.repeat.set(6, 3);
+  const matAgua = new THREE.MeshStandardMaterial({
+    map: texAgua, roughness: 0.16, metalness: 0.25, envMapIntensity: 1.5 });
+  chaoPlano(0, -52, 340, 72, -1.05, matAgua);
+  chaoPlano(-86, 0, 120, 180, -1.05, matAgua);
+  chaoPlano(86, 0, 120, 180, -1.05, matAgua);
+  chaoPlano(0, 62, 340, 84, -0.4, new THREE.MeshStandardMaterial({
+    color: 0x6a6d68, roughness: 1 }));
+
+  construirCeuPorto(grupo);
+  construirDetalhesPorto(grupo, mats, matAco, matAcoAzul);
+  cena.add(grupo);
+}
+
+// Céu de fim de tarde no porto + horizonte de guindastes e pilhas.
+function construirCeuPorto(grupo) {
+  const rnd = aleatorioSemeado(777);
+  const texCeu = texturaCanvas((g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "#3a6ea8");
+    grad.addColorStop(0.36, "#7aa8cc");
+    grad.addColorStop(0.62, "#d8c9a4");
+    grad.addColorStop(0.82, "#f2c184");
+    grad.addColorStop(1, "#f7d9a8");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 80; i++) {
+      g.fillStyle = `rgba(255,244,230,${0.18 + rnd() * 0.38})`;
+      g.beginPath();
+      g.ellipse(rnd() * w, h * 0.26 + rnd() * h * 0.5, 60 + rnd() * 200, 7 + rnd() * 15, 0, 0, 7);
+      g.fill();
+    }
+  }, 1024, 512);
+  const ceu = new THREE.Mesh(new THREE.SphereGeometry(240, 28, 16),
+    new THREE.MeshBasicMaterial({ map: texCeu, side: THREE.BackSide, fog: false }));
+  grupo.add(ceu);
+  const sol = new THREE.Mesh(new THREE.CircleGeometry(9, 36),
+    new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false }));
+  sol.position.set(-170, 62, -90);
+  sol.lookAt(0, 4, 0);
+  grupo.add(sol);
+  const haloSol = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texturaHalo(), color: 0xffb35c, transparent: true, opacity: 0.9,
+    depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  haloSol.position.copy(sol.position);
+  haloSol.scale.set(90, 90, 1);
+  grupo.add(haloSol);
+  // Horizonte: pilhas distantes, guindastes e outro navio ao longe.
+  const longe = [];
+  for (let i = 0; i < 90; i++) {
+    const lado = i % 3;
+    let x, z;
+    if (lado === 0) { x = -110 + rnd() * 220; z = 42 + rnd() * 34; }
+    else if (lado === 1) { x = -46 - rnd() * 40; z = -30 + rnd() * 80; }
+    else { x = 46 + rnd() * 40; z = -30 + rnd() * 80; }
+    longe.push({ x, z, w: 6 + rnd() * 7, d: 3 + rnd() * 3,
+      y0: -1, y1: 2.6 * (1 + Math.floor(rnd() * 3)) });
+  }
+  grupo.add(new THREE.Mesh(geometriaFundida(longe, 3),
+    new THREE.MeshStandardMaterial({ color: 0x7a6a5c, roughness: 1 })));
+  const matGuindasteLonge = new THREE.MeshStandardMaterial({
+    color: 0x4a5a6a, roughness: 0.9 });
+  for (const [x, z, ry] of [[-58, 30, 0.4], [62, 24, -0.3], [-70, -18, 1.2], [74, -26, 1.9], [18, 58, 0]]) {
+    const g = new THREE.Group();
+    for (const dx of [-5, 5]) for (const dz of [-4, 4]) {
+      const perna = new THREE.Mesh(new THREE.BoxGeometry(0.9, 26, 0.9), matGuindasteLonge);
+      perna.position.set(dx, 12, dz);
+      g.add(perna);
+    }
+    const viga = new THREE.Mesh(new THREE.BoxGeometry(2, 2.4, 34), matGuindasteLonge);
+    viga.position.y = 26;
+    g.add(viga);
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    grupo.add(g);
+  }
+  // Navio ao longe no canal.
+  const navioLonge = new THREE.Group();
+  const casco = new THREE.Mesh(new THREE.BoxGeometry(56, 6, 9),
+    new THREE.MeshStandardMaterial({ color: 0x33424e, roughness: 0.8 }));
+  casco.position.y = 1.6;
+  navioLonge.add(casco);
+  for (let i = 0; i < 7; i++) {
+    const cont = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.8, 7.6),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(CORES_CONTEINER[i % CORES_CONTEINER.length]),
+        roughness: 0.85 }));
+    cont.position.set(-21 + i * 6.8, 6 + (i % 2) * 2.8, 0);
+    navioLonge.add(cont);
+  }
+  navioLonge.position.set(66, 0, -78);
+  navioLonge.rotation.y = 0.24;
+  grupo.add(navioLonge);
+}
+
+// Detalhes: portas dos contêineres, guindastes com carga suspensa,
+// empilhadeiras completas, navio (nome, chaminé, bote), letreiro do
+// armazém, torres de luz acesas, boias e gaivotas.
+function construirDetalhesPorto(grupo, mats, matAco, matAcoAzul) {
+  const det = grupoDetalhes;
+  // Portas nas pontas dos contêineres sólidos + ferragens.
+  const texPorta = texturaCanvas((g, w, h) => {
+    g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 7;
+    g.strokeRect(8, 8, w - 16, h - 16);
+    g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+    g.fillStyle = "rgba(20,24,28,.85)";
+    for (const x of [w * 0.3, w * 0.44, w * 0.56, w * 0.7])
+      g.fillRect(x - 5, 14, 10, h - 28);
+    g.fillStyle = "rgba(255,255,255,.85)";
+    g.font = "900 34px system-ui";
+    g.fillText("JD", w * 0.08, 52);
+  }, 256, 256);
+  const portas = [];
+  for (const c of Porto.CONTEINERES) {
+    if (c.aberto) continue;
+    for (let nivel = 0; nivel < c.altura; nivel++) {
+      const y = c.y0 + nivel * 2.6 + 1.3;
+      portas.push({ geo: new THREE.PlaneGeometry(2.36, 2.52),
+        x: c.x - 3.06, y, z: c.z, ry: -Math.PI / 2 });
+      portas.push({ geo: new THREE.PlaneGeometry(2.36, 2.52),
+        x: c.x + 3.06, y, z: c.z, ry: Math.PI / 2 });
+    }
+  }
+  det.add(meshFundido(portas, new THREE.MeshStandardMaterial({
+    map: texPorta, transparent: true, roughness: 0.6, metalness: 0.4,
+    polygonOffset: true, polygonOffsetFactor: -1 })));
+  // Portas abertas dos túneis (folhas encostadas nas laterais).
+  const folhas = [];
+  for (const c of Porto.CONTEINERES) {
+    if (!c.aberto) continue;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+      folhas.push({ geo: new THREE.BoxGeometry(1.14, 2.44, 0.07),
+        x: c.x + sx * 3.62, y: c.y0 + 1.24, z: c.z + sz * 1.28,
+        ry: sx * sz * 0.5 });
+  }
+  det.add(meshFundido(folhas, matAcoAzul, true));
+
+  // Guindastes de pórtico: viga sobre o navio, carrinho, cabos e um
+  // contêiner suspenso sobre o pátio/convés.
+  const matBranco = new THREE.MeshStandardMaterial({
+    color: 0xe4e9ee, roughness: 0.5, metalness: 0.4, envMapIntensity: 0.7 });
+  Porto.GUINDASTES.forEach((cx, gi) => {
+    const g = new THREE.Group();
+    const viga = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.7, 27), matAcoAzul);
+    viga.position.set(cx, 14.6, -6);
+    viga.castShadow = true;
+    g.add(viga);
+    const vigaTopo = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 27), matBranco);
+    vigaTopo.position.set(cx, 15.8, -6);
+    g.add(vigaTopo);
+    for (const z of [-7.6, -0.5]) {
+      const travessa = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.1, 1.1), matAcoAzul);
+      travessa.position.set(cx, 13.6, z);
+      travessa.castShadow = true;
+      g.add(travessa);
+    }
+    // Tirantes da torre.
+    g.add(tuboEntre({ x: cx, y: 19.5, z: -3.8 }, { x: cx, y: 15.4, z: -18.5 }, 0.07, matAco));
+    g.add(tuboEntre({ x: cx, y: 19.5, z: -3.8 }, { x: cx, y: 15.4, z: 6.5 }, 0.07, matAco));
+    const torre = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.6, 0.8), matAcoAzul);
+    torre.position.set(cx, 17, -3.8);
+    g.add(torre);
+    // Carrinho + cabos + contêiner suspenso.
+    const zCarga = gi === 0 ? -11 : 2.5;
+    const yCarga = gi === 0 ? 9.5 : 7.5;
+    const carrinho = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 2.2), matBranco);
+    carrinho.position.set(cx, 13.6, zCarga);
+    g.add(carrinho);
+    const cabine = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.6, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x9fd4e8, roughness: 0.2,
+        metalness: 0.3, envMapIntensity: 1.2 }));
+    cabine.position.set(cx + 1.5, 12.4, zCarga);
+    g.add(cabine);
+    for (const dx of [-2.6, 2.6]) for (const dz of [-1, 1])
+      g.add(tuboEntre({ x: cx + dx, y: yCarga + 1.5, z: zCarga + dz },
+        { x: cx, y: 13.2, z: zCarga }, 0.035, matAco));
+    const suspenso = new THREE.Mesh(new THREE.BoxGeometry(6.1, 2.6, 2.44),
+      mats[`conteiner-${(gi * 3 + 1) % 8}`]);
+    suspenso.position.set(cx, yCarga, zCarga);
+    suspenso.castShadow = true;
+    g.add(suspenso);
+    const spreader = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.35, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0xe8a81c, roughness: 0.55,
+        metalness: 0.4 }));
+    spreader.position.set(cx, yCarga + 1.48, zCarga);
+    g.add(spreader);
+    det.add(g);
+  });
+
+  // Empilhadeiras completas: cabine, rodas e garfos.
+  const matPneu = new THREE.MeshStandardMaterial({
+    color: 0x181a1c, roughness: 0.95 });
+  for (const [x, z] of Porto.EMPILHADEIRAS) {
+    const g = new THREE.Group();
+    for (const dx of [-0.55, 0.55]) for (const dz of [-0.45, 0.45]) {
+      const poste = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.15, 0.09), matAco);
+      poste.position.set(x + dx, 1.7, z + dz);
+      g.add(poste);
+    }
+    const teto = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.09, 1.15), matAco);
+    teto.position.set(x, 2.3, z);
+    teto.castShadow = true;
+    g.add(teto);
+    for (const dx of [-0.68, 0.68]) for (const dz of [-0.78, 0.78]) {
+      const roda = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 18), matPneu);
+      roda.rotation.z = Math.PI / 2;
+      roda.position.set(x + dx, 0.34, z + dz);
+      g.add(roda);
+    }
+    for (const dx of [-0.32, 0.32]) {
+      const garfo = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 1.25), matAco);
+      garfo.position.set(x + dx, 0.09, z - 1.95);
+      g.add(garfo);
+    }
+    const palete = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.15),
+      mats["caixa-porto"]);
+    palete.position.set(x, 0.55, z - 2.05);
+    palete.castShadow = true;
+    g.add(palete);
+    det.add(g);
+  }
+
+  // Navio: nome no casco, faixa vermelha, chaminé, mastro, bote.
+  const nomeNavio = new THREE.Mesh(new THREE.PlaneGeometry(17, 1.7),
+    new THREE.MeshStandardMaterial({
+      map: texturaCanvas((g, w, h) => {
+        g.fillStyle = "#2c3844"; g.fillRect(0, 0, w, h);
+        g.fillStyle = "#f2f5f8";
+        g.font = "900 92px system-ui";
+        g.textAlign = "center";
+        g.fillText("JD CARGO · JOGOSDAQUI", w / 2, h * 0.72);
+      }, 1024, 128),
+      roughness: 0.6, metalness: 0.4 }));
+  nomeNavio.position.set(2, 1.55, -6.44);
+  det.add(nomeNavio);
+  const faixaCasco = new THREE.Mesh(new THREE.BoxGeometry(44.2, 0.8, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0x9c3324, roughness: 0.65,
+      metalness: 0.3 }));
+  faixaCasco.position.set(0, -0.55, -6.46);
+  det.add(faixaCasco);
+  const chamine = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 3.6, 20),
+    new THREE.MeshStandardMaterial({ color: 0x1d3a5a, roughness: 0.55,
+      metalness: 0.4 }));
+  chamine.position.set(-19.8, 11.8, -14.6);
+  chamine.castShadow = true;
+  det.add(chamine);
+  const faixaChamine = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.38, 0.9, 20),
+    new THREE.MeshStandardMaterial({ color: 0xe8a81c, roughness: 0.55 }));
+  faixaChamine.position.set(-19.8, 12.9, -14.6);
+  det.add(faixaChamine);
+  const mastro = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 6.5, 10), matBranco);
+  mastro.position.set(-19.8, 13.2, -10.2);
+  det.add(mastro);
+  const radar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.34), matBranco);
+  radar.position.set(-19.8, 15.6, -10.2);
+  det.add(radar);
+  const bote = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 3.4, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0xe86a1c, roughness: 0.5 }));
+  bote.rotation.z = Math.PI / 2;
+  bote.position.set(-19.8, 8.2, -7.9);
+  bote.castShadow = true;
+  det.add(bote);
+  // Proa leste em cunha e âncoras.
+  const proa = new THREE.Mesh(new THREE.CylinderGeometry(4.75, 4.75, 4.4, 3, 1),
+    mats.conves);
+  proa.rotation.y = Math.PI;
+  proa.position.set(24.6, 1.0, -11.25);
+  proa.scale.set(1, 1, 0.62);
+  det.add(proa);
+
+  // Letreiro do armazém + portas de enrolar entreabertas.
+  const letreiro = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 1.25),
+    new THREE.MeshStandardMaterial({
+      map: texturaCanvas((g, w, h) => {
+        g.fillStyle = "#1d3a5a"; g.fillRect(0, 0, w, h);
+        g.fillStyle = "#f5cd46";
+        g.font = "900 74px system-ui";
+        g.textAlign = "center";
+        g.fillText("⚓ ARMAZÉM DO PORTO", w / 2, h * 0.72);
+      }, 1024, 128),
+      roughness: 0.6 }));
+  letreiro.position.set(19, 3.75, 13.78);
+  letreiro.rotation.y = Math.PI;
+  det.add(letreiro);
+  for (const x of [17.6, 22.6]) {
+    const porta = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x8a97a2, roughness: 0.55,
+        metalness: 0.6 }));
+    porta.position.set(x, 3.65, 14);
+    det.add(porta);
+  }
+  // Torres de iluminação acesas (halos no grupo de atmosfera).
+  for (const [x, z] of Porto.TORRES_LUZ) {
+    const cabeca = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.32, 0.5), matAco);
+    cabeca.position.set(x, 9.1, z);
+    det.add(cabeca);
+    const lampadas = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.12, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0xffe6b0 }));
+    lampadas.position.set(x, 8.92, z);
+    det.add(lampadas);
+    posicoesLuminarias.push([x, 8.9, z]);
+  }
+  // Boias e defensas do cais.
+  const matBoia = new THREE.MeshStandardMaterial({
+    color: 0xd84a2a, roughness: 0.6 });
+  for (const [x, z] of [[-30, -22], [28, -26], [-38, -8], [40, -14]]) {
+    const boia = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 14), matBoia);
+    boia.position.set(x, -0.2, z);
+    det.add(boia);
+  }
+  const defensas = [];
+  for (let x = -21; x <= 21; x += 6)
+    defensas.push({ geo: new THREE.CylinderGeometry(0.42, 0.42, 1.7, 14),
+      x, y: 0.4, z: -6.28 });
+  det.add(meshFundido(defensas, matPneu));
+  // Gaivotas circulando (reaproveita o balanço das pipas).
+  const matGaivota = new THREE.MeshBasicMaterial({
+    color: 0xf4f7fa, side: THREE.DoubleSide });
+  const rndG = aleatorioSemeado(31337);
+  for (let i = 0; i < 9; i++) {
+    const gaivota = new THREE.Group();
+    for (const lado of [-1, 1]) {
+      const asa = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.34), matGaivota);
+      asa.position.x = lado * 0.55;
+      asa.rotation.z = lado * 0.38;
+      gaivota.add(asa);
+    }
+    const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.55, 4, 10),
+      matGaivota);
+    corpo.rotation.x = Math.PI / 2;
+    gaivota.add(corpo);
+    gaivota.position.set(-24 + rndG() * 48, 15 + rndG() * 9, -24 + rndG() * 34);
+    gaivota.rotation.y = rndG() * Math.PI * 2;
+    gaivota.userData = { fase: rndG() * 9, baseY: gaivota.position.y };
+    grupoPipas.push(gaivota);
+    det.add(gaivota);
+  }
+  // Bandeira do porto no armazém (vento do fim de tarde).
+  const bandeira = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5, 12, 6),
+    new THREE.MeshStandardMaterial({
+      map: texturaCanvas((g, w, h) => {
+        g.fillStyle = "#1d5a8c"; g.fillRect(0, 0, w, h);
+        g.fillStyle = "#f5cd46"; g.fillRect(0, h * 0.42, w, h * 0.16);
+        g.fillStyle = "#ffffff";
+        g.font = "900 92px system-ui";
+        g.textAlign = "center";
+        g.fillText("⚓", w / 2, h * 0.78);
+      }, 256, 160),
+      side: THREE.DoubleSide, roughness: 0.85 }));
+  bandeira.position.set(13.4, 6.4, 14.4);
+  det.add(bandeira);
+  const mastroBand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 4.6, 8),
+    matBranco);
+  mastroBand.position.set(12.15, 5.4, 14.4);
+  det.add(mastroBand);
+}
+
+
+function construirAtmosferaPorto() {
+  grupoHalos = new THREE.Group();
+  grupoVolumetrico = new THREE.Group();
+  cena.add(grupoHalos, grupoVolumetrico);
+  const tex = texturaHalo();
+  for (const [x, y, z] of posicoesLuminarias) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color: 0xffd9a0, transparent: true, opacity: 0.5,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    s.position.set(x, y, z);
+    s.scale.set(4.2, 4.2, 1);
+    grupoHalos.add(s);
+  }
+  const N = 340;
+  const geo = new THREE.BufferGeometry();
+  const base = new Float32Array(N * 3);
+  const rnd = aleatorioSemeado(23);
+  for (let i = 0; i < N; i++) {
+    const x = (rnd() - 0.5) * 50, z = -16 + rnd() * 36;
+    base[i * 3] = x;
+    base[i * 3 + 1] = Porto.alturaSolo(x, z) + 0.4 + rnd() * 5;
+    base[i * 3 + 2] = z;
+  }
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(base.slice(), 3));
+  const pontos = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xffe2b0, size: 0.045, transparent: true, opacity: 0.45,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  pontos.frustumCulled = false;
+  poeiraAr = { pontos, base };
+  grupoVolumetrico.add(pontos);
+}
+
 function iniciarCena() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.shadowMap.enabled = true;
@@ -3228,7 +3821,7 @@ function iniciarCena() {
 // cenário reconstrói a cena sem recarregar a página.
 function montarCena(cenario) {
   if (!renderer) return;
-  cenarioAtual = cenario === "favela" ? "favela" : "predio";
+  cenarioAtual = ["favela", "porto"].includes(cenario) ? cenario : "predio";
   if (cena) {
     cena.traverse((o) => {
       o.geometry?.dispose?.();
@@ -3295,6 +3888,38 @@ function montarCena(cenario) {
     }
     construirFavela();
     construirAtmosferaFavela();
+  } else if (cenarioAtual === "porto") {
+    cena.background = new THREE.Color(0x8fc0e8);
+    cena.fog = new THREE.Fog(0xdcc9a8, 80, 300);
+    // Fim de tarde no cais: sol baixo e dourado vindo do mar (oeste),
+    // sombras longas entre os contêineres.
+    cena.add(new THREE.HemisphereLight(0xd8ecff, 0x8a7a5c, 1.0));
+    cena.add(new THREE.AmbientLight(0xffffff, 0.15));
+    luzLua = new THREE.DirectionalLight(0xffdfae, 3.6);
+    luzLua.position.set(-58, 42, -26);
+    luzLua.castShadow = true;
+    luzLua.shadow.camera.left = -42; luzLua.shadow.camera.right = 42;
+    luzLua.shadow.camera.top = 42; luzLua.shadow.camera.bottom = -42;
+    luzLua.shadow.camera.near = 10;
+    luzLua.shadow.camera.far = 220;
+    luzLua.shadow.mapSize.set(2048, 2048);
+    luzLua.shadow.bias = -0.0003;
+    luzLua.shadow.normalBias = 0.03;
+    luzLua.shadow.radius = 5;
+    cena.add(luzLua);
+    const pontos = [
+      [19, 3.6, 16.8, 0xffc46b, 30, 17], [-16, 5, -5, 0xffd9a0, 22, 18],
+      [16, 5, -5, 0xffd9a0, 22, 18], [0, 6, -9, 0xffe2b0, 24, 20],
+      [-19.8, 8.6, -12, 0xfff0d0, 20, 16],
+    ];
+    for (const [x, y, z, cor, intensidade, alcance] of pontos) {
+      const luz = new THREE.PointLight(cor, intensidade, alcance, 1.8);
+      luz.position.set(x, y, z);
+      cena.add(luz);
+      luzesCena.push(luz);
+    }
+    construirPorto();
+    construirAtmosferaPorto();
   } else {
     cena.background = new THREE.Color(0x0a1026);
     cena.fog = new THREE.Fog(0x11162e, 42, 175);
@@ -4574,14 +5199,24 @@ function desenharMinimapa() {
     g.fillRect(px(Favela.RUA.x1), pz(Favela.RUA.z1),
       (Favela.RUA.x2 - Favela.RUA.x1) * escX, (Favela.RUA.z2 - Favela.RUA.z1) * escZ);
   }
-  const tiposMapa = cenarioAtual === "favela"
-    ? null // favela: casas e muros perto da minha altura
-    : ["parede", "parede-cor", "vidro", "elevador", "janela", "grade"];
+  if (cenarioAtual === "porto") {
+    // Água ao norte e convés do navio pra se orientar na doca.
+    g.fillStyle = "rgba(36,112,140,.65)";
+    g.fillRect(px(-26), pz(-20), 52 * escX, 4 * escZ);
+    g.fillStyle = "rgba(70,84,96,.55)";
+    g.fillRect(px(Porto.CONVES.x1), pz(Porto.CONVES.z1),
+      (Porto.CONVES.x2 - Porto.CONVES.x1) * escX,
+      (Porto.CONVES.z2 - Porto.CONVES.z1) * escZ);
+  }
+  const tiposMapa = cenarioAtual === "predio"
+    ? ["parede", "parede-cor", "vidro", "elevador", "janela", "grade"]
+    : null; // favela/porto: blocos perto da minha altura
   for (const c of mapa.CAIXAS) {
     if (c.tipo === "limite") continue;
     if (tiposMapa && !tiposMapa.includes(c.tipo)) continue;
     if (!tiposMapa && !(c.tipo.startsWith("casa-") || c.tipo === "loja" ||
-        c.tipo === "muro-contencao")) continue;
+        c.tipo === "muro-contencao" || c.tipo.startsWith("conteiner-") ||
+        c.tipo === "armazem" || c.tipo === "navio-castelo")) continue;
     if (cenarioAtual === "predio") {
       const meuAndar = eu.y > 2.2 ? ANDAR_Y : 0;
       if (c.y1 <= meuAndar + 0.4 || c.y0 >= meuAndar + 3.2) continue;
@@ -4610,7 +5245,7 @@ function desenharMinimapa() {
   g.restore();
   g.fillStyle = "rgba(220,232,242,.95)";
   g.font = "800 10px ui-monospace, monospace";
-  g.fillText(cenarioAtual === "favela" ? "🏘️ favela" : eu.y > 2.2 ? "2º andar" : "térreo", 6, 13);
+  g.fillText(cenarioAtual === "favela" ? "🏘️ favela" : cenarioAtual === "porto" ? "⚓ porto" : eu.y > 2.2 ? "2º andar" : "térreo", 6, 13);
 }
 
 // ---------- Qualidade adaptativa (Automática / Ultra ✨ / Alta / Baixa) ----------
@@ -4803,6 +5438,12 @@ function loop(agora) {
         maoEsquerda.rotation.x = curvaRecarga * 0.35;
       }
     }
+  } else if (cenarioAtual === "porto") {
+    // Vitrine atrás da tela inicial: voo lento sobre a doca e o navio.
+    const t = agora / 32000;
+    camera.position.set(Math.sin(t) * 25, 15 + Math.sin(t * 2.1) * 2.4, 27 - Math.cos(t) * 8);
+    camera.lookAt(0, 3.5, -8);
+    if (arma) arma.visible = false;
   } else if (cenarioAtual === "favela") {
     // Vitrine atrás da tela inicial: voo lento sobre o morro dourado.
     const t = agora / 30000;

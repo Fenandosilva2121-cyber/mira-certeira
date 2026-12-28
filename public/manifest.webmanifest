@@ -1,7 +1,7 @@
 {
   "name": "JogosDaqui",
   "short_name": "JogosDaqui",
-  "description": "JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e Tiro no Prédio (prédio e favela).",
+  "description": "JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e Tiro no Prédio (prédio, favela e porto).",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -39,7 +39,7 @@
     {
       "name": "Tiro no Prédio",
       "short_name": "Tiro",
-      "description": "FPS online: prédio e favela",
+      "description": "FPS online: prédio, favela e porto",
       "url": "/jogos/tiro-no-predio/",
       "icons": [
         {

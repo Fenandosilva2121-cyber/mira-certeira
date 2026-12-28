@@ -14,10 +14,12 @@
 
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
+import * as Porto from "./porto.js";
 
-export const MAPAS = { predio: Predio, favela: Favela };
+export const MAPAS = { predio: Predio, favela: Favela, porto: Porto };
 export const OLHO = Predio.OLHO;
-export const cenarioValido = (c) => (c === "favela" ? "favela" : "predio");
+export const cenarioValido = (c) =>
+  c === "favela" || c === "porto" ? c : "predio";
 
 // Qual cenário uma sala usa: pública do prédio mantém os nomes antigos
 // (publica, publica-2…) pra cliente em cache não quebrar; pública da
@@ -35,6 +37,7 @@ export function salaPrivada(nomeSala) {
 export function resolverCenarioSala(nomeSala, cenarioPedido, ocupada, cenarioAtual) {
   const nome = String(nomeSala || "");
   if (nome === "publica-favela" || nome.startsWith("publica-favela-")) return "favela";
+  if (nome === "publica-porto" || nome.startsWith("publica-porto-")) return "porto";
   if (nome === "publica" || nome.startsWith("publica-")) return "predio";
   if (ocupada) return cenarioValido(cenarioAtual);
   return cenarioValido(cenarioPedido);

@@ -7,10 +7,11 @@
 export const CENARIOS_SALA = {
   predio: { rotulo: "🏢 Prédio" },
   favela: { rotulo: "🏘️ Favela" },
+  porto: { rotulo: "⚓ Porto" },
 };
 
 export const cenarioSalaValido = (c) =>
-  c === "favela" || c === "predio" ? c : null;
+  c === "favela" || c === "predio" || c === "porto" ? c : null;
 
 // Código de sala: 5 letras maiúsculas (o servidor gera sem I/L/O pra não
 // confundir, mas o campo manual aceita qualquer letra — o link também).

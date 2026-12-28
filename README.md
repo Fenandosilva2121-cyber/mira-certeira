@@ -17,7 +17,7 @@ no Prédio, um Worker separado pra cada jogo).
 | 🏎️ Velocidade Máxima (corrida pseudo-3D) | `/jogos/velocidade-maxima/` | `velocidade-maxima` |
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
 | 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
-| 🏢🏘️ Tiro no Prédio (FPS online, prédio + favela) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
+| 🏢🏘️⚓ Tiro no Prédio (FPS online, prédio + favela + porto) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
 
 O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
 e cards com capa desenhada em SVG. Nos cinco jogos o fluxo é o mesmo: entrada em pé
@@ -62,7 +62,7 @@ abaixo de 150s (teto 1200). Mapeamento nas colunas de `scores`:
 `wave` = colocação, `shots` = jogadores na corrida, `hits` = 1 (chegou),
 `headshots` = 1 se venceu com adversários, `kills` = jogadores vencidos.
 
-**Tiro no Prédio** é o FPS online em primeira pessoa, com **dois
+**Tiro no Prédio** é o FPS online em primeira pessoa, com **três
 cenários** escolhidos na tela de entrada: o 🏢 **prédio** de dois
 andares (lobby com recepção e vão aberto, escritórios, sala de reunião
 de vidro, arquivo com estantes, copa, núcleo de elevadores, duas
@@ -71,9 +71,15 @@ lobby, à noite) e a 🏘️ **favela** no morro ao fim de tarde (casas
 coloridas empilhadas em terraços, becos e escadarias ligando os níveis,
 lajes acessíveis com caixa d'água, rua principal com mercadinho e
 barzinho, pracinha com campinho, grafite, varais, fios, antenas e pipas
-no céu dourado). Sala pública separa os cenários (a do prédio mantém os
-nomes antigos `publica`/`publica-2` pra cliente em cache não quebrar; a
-da favela é `publica-favela`); sala com código nasce no cenário de quem
+no céu dourado) e o ⚓ **porto** de contêineres ao fim de tarde (pedido
+de 27/12/2026, 22:48: doca com fileiras e pilhas coloridas formando
+corredores e labirinto, contêineres abertos como passagem, guindastes de
+pórtico com carga suspensa, navio cargueiro atracado com convés acessível
+por duas passarelas, água com brilho, armazém com interior, empilhadeiras,
+torres de iluminação e gaivotas; torres de escada levam aos topos das
+pilhas subindo andando). Sala pública separa os cenários (a do prédio
+mantém os nomes antigos `publica`/`publica-2` pra cliente em cache não
+quebrar; a da favela é `publica-favela` e a do porto é `publica-porto`); sala com código nasce no cenário de quem
 criou e quem entrar pelo código cai no mesmo cenário (o servidor decide
 e informa o cliente, que troca a cena). **Criar sala** (👥, sem conta):
 a pessoa coloca o nome, escolhe o cenário e gera o **link da sala**
@@ -91,7 +97,7 @@ servidor garante pela nome da sala (`codigo-*` nunca spawna robô, nem
 recriada pelo link). Sozinho, o criador espera andando pelo cenário com
 aviso “⏳ Aguardando amigos…” e botão de compartilhar, sem cronômetro; a
 partida só começa com o 2º humano e, se voltar a ficar 1 só, o
-cronômetro pausa (placar intacto) e retoma quando outro amigo entrar. Ranking é o mesmo pros dois cenários. Gráficos "ultra" dentro do que um jogo de navegador no celular
+cronômetro pausa (placar intacto) e retoma quando outro amigo entrar. Ranking é o mesmo pros três cenários. Gráficos "ultra" dentro do que um jogo de navegador no celular
 aguenta: materiais PBR com texturas procedurais em alta resolução
 (cor + normal + rugosidade gerados em canvas), reflexo de ambiente da
 cidade noturna (PMREM) em vidro/metal/piso polido, fachada de vidro de
@@ -150,7 +156,7 @@ rubber-band, teleporte continua recusado). Pulo com buffer + coyote
 (~1,25m) pra subir em caixa/sofá/laje baixa e mira assistida leve.
 O servidor de sala é a autoridade do combate: valida velocidade e
 colisão do movimento, cadência e munição, e traça cada tiro contra o
-mesmo mapa do cenário (`predio.js`/`favela.js`, cópias idênticas nos
+mesmo mapa do cenário (`predio.js`/`favela.js`/`porto.js`, cópias idênticas nos
 dois lados); os robôs navegam pelos nós de cada mapa (becos, escadarias
 e lajes na favela).
 
@@ -190,8 +196,8 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
   `src/labirinto.js` (geração determinística, cópia idêntica à do cliente)
 - `worker-tiro/` — servidor de sala do Tiro no Prédio (mesmo padrão,
   Worker separado): `src/sala.js` (combate autoritativo + robôs +
-  cenário da sala), `src/predio.js` e `src/favela.js` (mapas dos dois
-  cenários, cópias idênticas às do cliente)
+  cenário da sala), `src/predio.js`, `src/favela.js` e `src/porto.js`
+  (mapas dos três cenários, cópias idênticas às do cliente)
 - `public/shared/conta.js` + `conta.css` — conta única, modais de
   login/cadastro e ranking por jogo, compartilhados por todas as páginas
 - `public/manifest.webmanifest`, `sw.js`, `icons/` — PWA do portal

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tiro no Prédio — FPS online em primeira pessoa | JogosDaqui</title>
-<meta name="description" content="Jogo de tiro online em primeira pessoa com dois cenários: prédio de dois andares e favela no morro ao fim de tarde. Sala pública com robôs, ou crie sua sala privada e mande o link pros amigos — só entra quem tem o link, sem robôs. Ranking no JogosDaqui.">
+<meta name="description" content="Jogo de tiro online em primeira pessoa com três cenários: prédio de dois andares, favela no morro e porto de contêineres com navio cargueiro. Sala pública com robôs, ou crie sua sala privada e mande o link pros amigos — só entra quem tem o link, sem robôs. Ranking no JogosDaqui.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
@@ -121,9 +121,10 @@
 
     <!-- Tela inicial: nome, sala e conta em pé; virar só na partida -->
     <div id="tela-inicio" class="painel">
-      <h1>🏢🏘️ Tiro no Prédio</h1>
-      <p class="sub">Tiro <strong>online em primeira pessoa</strong> em dois cenários:
-        o <strong>prédio</strong> de dois andares e a <strong>favela</strong> no morro ao fim de tarde.
+      <h1>🏢🏘️⚓ Tiro no Prédio</h1>
+      <p class="sub">Tiro <strong>online em primeira pessoa</strong> em três cenários:
+        o <strong>prédio</strong> de dois andares, a <strong>favela</strong> no morro e o
+        <strong>porto</strong> de contêineres com navio cargueiro.
         Joystick pra andar (escada sobe andando, sem pular), arraste pra mirar, botão grande pra atirar e ⬆️ <strong>PULAR</strong> pra subir em caixa e laje.
         Quem fizer <strong>15 abates</strong> primeiro vence (ou quem liderar em 5 minutos). 🎯</p>
       <div class="salas cenarios" role="radiogroup" aria-label="Escolha o cenário">
@@ -134,6 +135,10 @@
         <button class="sala-opcao cenario-favela" type="button" data-cenario="favela" role="radio" aria-checked="false">
           <span class="sala-icone">🏘️</span><strong>Favela</strong>
           <small>Becos, escadarias, lajes e campinho ao fim de tarde.</small>
+        </button>
+        <button class="sala-opcao cenario-porto" type="button" data-cenario="porto" role="radio" aria-checked="false">
+          <span class="sala-icone">⚓</span><strong>Porto</strong>
+          <small>Doca de contêineres, guindastes e navio cargueiro atracado.</small>
         </button>
       </div>
       <label class="campo">Seu nome no jogo

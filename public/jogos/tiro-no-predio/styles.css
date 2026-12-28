@@ -521,8 +521,15 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
   .joystick { width: 118px; height: 118px; }
 }
 
-/* Cards de cenário (Prédio × Favela) na tela de entrada */
-.cenarios { max-width: 640px; }
+/* Cards de cenário (Prédio × Favela × Porto) na tela de entrada */
+.cenarios { max-width: 760px; grid-template-columns: repeat(3, 1fr); }
+.cenario-porto { background: linear-gradient(180deg, rgba(18,84,104,.92), rgba(10,46,64,.92)); }
+.cenario-porto.selecionado { background: linear-gradient(180deg, rgba(31,138,160,.95), rgba(16,84,110,.95)); }
+@media (orientation: portrait) and (max-width: 820px) {
+  .cenarios .sala-icone { font-size: 1.9rem; }
+  .cenarios strong { font-size: .95rem; }
+  .cenarios small { font-size: .72rem; }
+}
 .cenario-predio { background: linear-gradient(180deg, rgba(27,42,94,.92), rgba(13,24,54,.92)); }
 .cenario-favela { background: linear-gradient(180deg, rgba(150,72,32,.92), rgba(92,42,20,.92)); }
 .cenario-predio.selecionado { background: linear-gradient(180deg, rgba(47,90,168,.95), rgba(24,44,102,.95)); }

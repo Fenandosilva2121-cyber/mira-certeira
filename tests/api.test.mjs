@@ -512,6 +512,7 @@ test("sala de tiro: meta de abates encerra, pódio e jogar de novo", () => {
 
 // ---------- Tiro no Prédio: cenário Favela ----------
 import * as Favela from "../worker-tiro/src/favela.js";
+import * as Porto from "../worker-tiro/src/porto.js";
 import { resolverCenarioSala, salaPrivada } from "../worker-tiro/src/sala.js";
 
 test("favela: nascimentos livres, mapa conectado e escadarias sobem", () => {
@@ -964,6 +965,91 @@ test("sala privada sem robôs: espera, pausa e retoma; pública completa", () =>
   assert.ok(html.includes("só entra quem tem o link, sem robôs"));
   assert.ok(html.includes('id="espera-sala"'));
   assert.ok(html.includes("Aguardando amigos"));
+});
+
+test("porto: mapa conectado, nascimentos livres e arquivo idêntico cliente/servidor", () => {
+  const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/porto.js", import.meta.url), "utf8");
+  const servidor = readFileSync(new URL("../worker-tiro/src/porto.js", import.meta.url), "utf8");
+  assert.equal(cliente, servidor, "porto.js igual nos dois lados");
+  assert.ok(Porto.CONTEINERES.length >= 24, "pátio cheio de contêineres");
+  assert.ok(Porto.CONTEINERES.some((c) => c.aberto), "contêiner aberto de passagem");
+  assert.equal(Porto.NASCIMENTOS.length, 16);
+  for (const n of Porto.NASCIMENTOS)
+    assert.ok(Porto.posicaoLivre(n.x, n.z, n.y), `nascimento livre ${JSON.stringify(n)}`);
+  for (const n of Porto.NOS)
+    assert.ok(Porto.posicaoLivre(n.x, n.z, n.y), `nó livre ${JSON.stringify(n)}`);
+  // Rede dos robôs toda conectada (sem ilha inalcançável).
+  const vistos = new Set([0]); const fila = [0];
+  while (fila.length) {
+    const atual = fila.pop();
+    for (const viz of Porto.ARESTAS[atual])
+      if (!vistos.has(viz)) { vistos.add(viz); fila.push(viz); }
+  }
+  assert.equal(vistos.size, Porto.NOS.length, "todos os nós conectados");
+  // Tiro bate em contêiner e não atravessa a pilha.
+  const hit = Porto.raioPredio(-16, 1.6, -3.5, -1, 0, 0, 30);
+  assert.ok(hit && hit.caixa.tipo.startsWith("conteiner-"), "tiro para no contêiner");
+});
+
+test("porto: passarelas e torres de escada sobem andando, sem pular", () => {
+  for (const p of Porto.PASSARELAS) {
+    const cx = (p.x1 + p.x2) / 2;
+    const sobe = simularAndando(Porto, { x: cx, z: -0.6, y: 0 }, { x: 0, z: -1 }, 4);
+    assert.ok(sobe.y >= Porto.CONVES.y - 0.05 && sobe.z < -7.5,
+      `passarela x=${cx} sobe pro convés: ${JSON.stringify(sobe)}`);
+    const desce = simularAndando(Porto, { x: cx, z: -8.4, y: Porto.CONVES.y },
+      { x: 0, z: 1 }, 4);
+    assert.ok(desce.y < 0.1 && desce.z > -0.4,
+      `passarela x=${cx} desce pro cais: ${JSON.stringify(desce)}`);
+  }
+  for (const e of Porto.ESCADAS_TOPO) {
+    const zc = (e.z1 + e.z2) / 2;
+    const r = simularAndando(Porto, { x: e.x1 - 0.8, z: zc, y: e.yBaixo },
+      (pos) => {
+        if (pos.x < e.pouso.x - 0.2) return { x: 1, z: 0 };
+        const dx = e.alvo.x - pos.x, dz = e.alvo.z - pos.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        return { x: dx / dist, z: dz / dist };
+      }, 7);
+    assert.ok(r.y >= e.alvo.y - 0.05 &&
+      Math.abs(r.x - e.alvo.x) < 3.05 && Math.abs(r.z - e.alvo.z) < 1.22,
+      `torre chega no topo ${JSON.stringify(e.alvo)}: ${JSON.stringify(r)}`);
+  }
+});
+
+test("porto: pública com robôs, privada pelo link sem robô, cenário no link", () => {
+  const t0 = 9_500_000;
+  assert.equal(resolverCenarioSala("publica-porto", null, false, "predio"), "porto");
+  assert.equal(resolverCenarioSala("publica-porto-2", "favela", false, "predio"), "porto");
+  assert.equal(salaPrivada("publica-porto"), false);
+  assert.equal(resolverCenarioSala("codigo-abcde", "porto", false, "predio"), "porto");
+  const link = gerarLinkSala("https://jogosdaqui.pages.dev/jogos/tiro-no-predio/", "ABCDE", "porto");
+  assert.ok(link.includes("cenario=porto"));
+  assert.deepEqual(interpretarLinkSala(new URL(link).search),
+    { estado: "ok", codigo: "ABCDE", cenario: "porto" });
+  // Pública do porto completa com robôs e eles navegam no mapa novo.
+  const { sala } = salaTiroDeTeste({ cenario: "porto" });
+  assert.equal(sala.cenario, "porto");
+  sala.entrar("a", "Fernando", t0);
+  const robos = [...sala.jogadores.values()].filter((j) => j.robo);
+  assert.equal(robos.length, 5, "pública do porto completa com robôs");
+  for (let t = 0; t < 300; t++) sala.tick(t0 + 1000 + t * 120);
+  for (const j of sala.jogadores.values())
+    if (j.robo && j.vivo)
+      assert.ok(Porto.posicaoLivre(j.x, j.z, j.y), `robô válido no porto ${j.nome}`);
+  // Privada do porto: só link, zero robôs, espera o 2º humano.
+  const { sala: privada } = salaTiroDeTeste({ cenario: "porto", privada: true });
+  privada.entrar("dono", "Fernando", t0);
+  assert.equal([...privada.jogadores.values()].filter((j) => j.robo).length, 0);
+  assert.equal(privada.aguardando, true);
+  privada.entrar("amigo", "Amigo do link", t0 + 1000);
+  assert.equal([...privada.jogadores.values()].filter((j) => j.robo).length, 0);
+  assert.equal(privada.aguardando, false);
+  assert.ok(privada.partidaInicio);
+  // Card do cenário na tela de entrada.
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('data-cenario="porto"'));
+  assert.ok(html.includes("⚓"));
 });
 
 test("upgrade visual referência: HUD moderno sem mexer nos controles", () => {
