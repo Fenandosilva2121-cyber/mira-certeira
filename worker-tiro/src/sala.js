@@ -261,16 +261,26 @@ export class LogicaSalaTiro {
     // dt com teto: pausar de mandar posição não vira teleporte.
     const dt = Math.min(0.35, Math.max(0.001, (agora - j.ultimoMovEm) / 1000));
     const dist = Math.hypot(x - j.x, z - j.z);
+    // Escada/mureta: se o y reportado encosta num degrau, aceita apoiado
+    // no chão que o mapa calcula ali em vez de corrigir o jogador de
+    // volta pro pé da escada (rubber-band). Teleporte continua recusado
+    // pelos limites de distância e de variação de altura.
+    let yAceito = y;
+    if (!this.mapa.posicaoLivre(x, z, y)) {
+      const apoio = this.mapa.alturaChao(x, z, y + 0.3);
+      if (Math.abs(apoio - y) <= 0.75 && this.mapa.posicaoLivre(x, z, apoio))
+        yAceito = apoio;
+    }
     const valido =
       dist <= 8.2 * dt + 0.7 &&                    // velocidade máxima (corrida + folga)
-      Math.abs(y - j.y) <= 6.5 * dt + 1.25 &&      // pulo/queda plausíveis
-      y >= -0.5 && y <= this.mapa.ALTURA_MAXIMA &&
-      this.mapa.posicaoLivre(x, z, y);             // sem atravessar parede/móvel
+      Math.abs(yAceito - j.y) <= 6.5 * dt + 1.25 && // pulo/queda plausíveis
+      yAceito >= -0.5 && yAceito <= this.mapa.ALTURA_MAXIMA &&
+      this.mapa.posicaoLivre(x, z, yAceito);       // sem atravessar parede/móvel
     if (!valido) {
       this.enviar(id, { tipo: "correcao", x: j.x, z: j.z, y: j.y, yaw: j.yaw });
       return;
     }
-    j.x = x; j.z = z; j.y = y;
+    j.x = x; j.z = z; j.y = yAceito;
     if (Number.isFinite(yaw)) j.yaw = yaw;
     if (Number.isFinite(pitch)) j.pitch = Math.max(-1.3, Math.min(1.3, pitch));
     j.ultimoMovEm = agora;
@@ -412,7 +422,8 @@ export class LogicaSalaTiro {
     const antes = { x: robo.x, z: robo.z, y: robo.y };
     const mov = this.mapa.moverComColisao(robo.x, robo.z, robo.y, dx, dz);
     robo.x = mov.x; robo.z = mov.z;
-    robo.y = this.mapa.alturaChao(robo.x, robo.z, robo.y + 0.4);
+    if (mov.y > robo.y) robo.y = mov.y; // step-up da escada/mureta
+    robo.y = this.mapa.alturaChao(robo.x, robo.z, robo.y + 0.05);
     if (!this.mapa.posicaoLivre(robo.x, robo.z, robo.y)) {
       robo.x = antes.x; robo.z = antes.z; robo.y = antes.y;
       return false;

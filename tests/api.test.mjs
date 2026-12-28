@@ -405,7 +405,7 @@ test("prédio: nascimentos livres, mapa conectado e escadas sobem", () => {
   assert.equal(vistos.size, NOS.length);
   // Chão: lobby 0, mezanino 3.4, meio da escada no meio do caminho
   assert.equal(alturaChao(0, 6, 0), 0);
-  assert.equal(alturaChao(-8, 6, 3.4), 3.4);
+  assert.equal(alturaChao(-8.2, 8.6, 3.4), 3.4);
   const meioEscada = alturaChao(-4.9, 3.5, 1.7);
   assert.ok(meioEscada > 1.4 && meioEscada < 2.2, `escada ${meioEscada}`);
   assert.equal(alturaChao(0, 10.6, 3.4), 3.4);       // ponte
@@ -529,7 +529,7 @@ test("favela: nascimentos livres, mapa conectado e escadarias sobem", () => {
   assert.equal(Favela.alturaChao(17, 7, 0), 0);
   assert.equal(Favela.alturaChao(-11, 10.7, 1.4), 1.4);
   assert.equal(Favela.alturaChao(-11, 3.7, 2.8), 2.8);
-  assert.equal(Favela.alturaChao(0, -17.5, 7), 7);
+  assert.equal(Favela.alturaChao(0, -19.2, 7), 7);
   const meioEscada = Favela.alturaChao(-7, 12, 0.7);
   assert.ok(meioEscada > 0.4 && meioEscada < 1.1, `escadaria ${meioEscada}`);
   // Tiro na rua bate no mercadinho; tiro no beco bate em casa/muro
@@ -598,4 +598,165 @@ test("sala na favela: robôs completam, tiro acerta, mata, renasce e parede bloq
   for (const j of sala.jogadores.values())
     if (j.robo && j.vivo)
       assert.ok(Favela.posicaoLivre(j.x, j.z, j.y), `robô em posição válida ${j.nome}`);
+});
+
+// ---------- Jogabilidade: escadas andando, pulo e controles ----------
+// Réplica da física do cliente (atualizarEu): inércia, colisão com
+// step-up do mapa e snap suave no chão da escada. Se uma rota travar
+// aqui, trava no celular do Fernando também.
+import * as PredioMapa from "../worker-tiro/src/predio.js";
+import { vetorJoystick, entradaMovimento } from "../public/jogos/tiro-no-predio/controles.js";
+
+function simularAndando(mapa, ini, dir, segundos, { dt = 1 / 60, velMax = 5.4, pularEm = -1 } = {}) {
+  let { x, z, y } = ini;
+  let vx = 0, vz = 0, vy = 0, noChao = true;
+  const trajeto = [{ x, z, y, t: 0 }];
+  for (let t = 0; t < segundos; t += dt) {
+    if (pularEm >= 0 && t >= pularEm && noChao) { vy = 5.6; noChao = false; pularEm = -1; }
+    const d = typeof dir === "function" ? dir({ x, z, y }) : dir;
+    const alvo = { x: d.x * velMax, z: d.z * velMax };
+    const taxa = Math.hypot(alvo.x, alvo.z) > Math.hypot(vx, vz) ? 11 : 15;
+    const k = 1 - Math.exp(-dt * taxa);
+    vx += (alvo.x - vx) * k; vz += (alvo.z - vz) * k;
+    const velReal = Math.hypot(vx, vz);
+    if (velReal > 0.03) {
+      const mov = mapa.moverComColisao(x, z, y, vx * dt, vz * dt);
+      const andou = Math.hypot(mov.x - x, mov.z - z) / Math.max(dt, 0.001);
+      x = mov.x; z = mov.z;
+      if (mov.y > y) { y = mov.y; vy = 0; noChao = true; }
+      if (andou < velReal * 0.25) { vx *= 0.4; vz *= 0.4; }
+    }
+    const chao = mapa.alturaChao(x, z, y);
+    if (noChao && vy <= 0 && chao <= y + 0.68 && y - chao < 0.75) {
+      y += (chao - y) * Math.min(1, dt * 22);
+      if (Math.abs(chao - y) < 0.01) y = chao;
+    } else {
+      vy -= 12.5 * dt;
+      y += vy * dt;
+      const chaoNovo = mapa.alturaChao(x, z, y);
+      if (vy <= 0 && y <= chaoNovo + 0.02) { y = chaoNovo; vy = 0; noChao = true; }
+      else if (y > chaoNovo + 0.05) noChao = false;
+    }
+    trajeto.push({ x, z, y, t: t + dt });
+  }
+  return { x, z, y, trajeto };
+}
+
+test("prédio: as duas escadas sobem e descem só andando, sem pular", () => {
+  for (const cx of [-4.9, 4.9]) {
+    for (const off of [0, -0.7, 0.7]) {
+      const sobe = simularAndando(PredioMapa, { x: cx + off, z: 9.2, y: 0 }, { x: 0, z: -1 }, 4);
+      assert.ok(sobe.y > 3.3 && sobe.z < -1, `sobe x=${cx + off}: ${JSON.stringify(sobe)}`);
+      const desce = simularAndando(PredioMapa, { x: cx + off, z: -1.5, y: 3.4 }, { x: 0, z: 1 }, 4);
+      assert.ok(desce.y < 0.1 && desce.z > 8.6, `desce x=${cx + off}: ${JSON.stringify(desce)}`);
+      // Correndo a 30fps (celular fraco) também sobe
+      const rapido = simularAndando(PredioMapa, { x: cx + off, z: 9.2, y: 0 }, { x: 0, z: -1 }, 3,
+        { dt: 1 / 30, velMax: 6.9 });
+      assert.ok(rapido.y > 3.3, `sobe correndo x=${cx + off}`);
+    }
+  }
+});
+
+test("favela: escadarias dos becos e da praça sobem e descem só andando", () => {
+  for (const [bx1, bx2] of Favela.BECOS_X) {
+    const cx = (bx1 + bx2) / 2;
+    let yAnt = 0;
+    for (let i = 0; i < Favela.BANDAS.length; i++) {
+      const banda = Favela.BANDAS[i];
+      if (bx1 > 10 && i === 0) continue;
+      const zIni = bx1 > 10 && i === 1 ? 8.5 : banda.z2 + 3.4;
+      const yIni = bx1 > 10 && i === 1 ? 0 : yAnt;
+      const sobe = simularAndando(Favela, { x: cx, z: zIni, y: yIni }, { x: 0, z: -1 }, 4);
+      assert.ok(sobe.y >= banda.y - 0.05 && sobe.z < banda.z2 - 2.4,
+        `beco ${cx} sobe p/ banda ${i}: ${JSON.stringify(sobe)}`);
+      const desce = simularAndando(Favela, { x: cx, z: banda.z2 - 3.4, y: banda.y }, { x: 0, z: 1 }, 4);
+      assert.ok(desce.y <= yIni + 0.05 && desce.z > banda.z2 + 2.4,
+        `beco ${cx} desce da banda ${i}: ${JSON.stringify(desce)}`);
+      yAnt = banda.y;
+    }
+  }
+  const sobePraca = simularAndando(Favela, { x: 15, z: 9.7, y: 0 }, { x: -1, z: 0 }, 3);
+  assert.ok(sobePraca.y >= 1.35 && sobePraca.x < 8.6, "escada da praça sobe");
+  const descePraca = simularAndando(Favela, { x: 8.2, z: 9.7, y: 1.4 }, { x: 1, z: 0 }, 3);
+  assert.ok(descePraca.y <= 0.05 && descePraca.x > 13.8, "escada da praça desce");
+});
+
+test("favela: escadas externas chegam na laje andando, sem pular", () => {
+  const comEscada = Favela.CASAS.filter((c) => c.escadaLaje);
+  assert.ok(comEscada.length >= 6, "lajes com escada externa");
+  for (const c of comEscada) {
+    const e = c.escadaLaje;
+    // Sobe a escada e vira pra dentro da laje no topo (step-up na mureta)
+    const r = simularAndando(Favela, { x: e.x, z: e.zBase + 0.8, y: e.yBase },
+      (pos) => {
+        if (pos.z > e.zTopo + 0.3) return { x: 0, z: -1 };
+        const dx = c.x - pos.x, dz = c.z - pos.z, dist = Math.hypot(dx, dz) || 1;
+        return { x: dx / dist, z: dz / dist };
+      }, 6);
+    assert.ok(r.y >= c.yLaje - 0.05 &&
+      Math.abs(r.x - c.x) < c.w / 2 && Math.abs(r.z - c.z) < c.d / 2,
+      `laje x=${e.x.toFixed(1)} yLaje=${c.yLaje.toFixed(2)} fim=(${r.x.toFixed(1)},${r.z.toFixed(1)},${r.y.toFixed(2)})`);
+  }
+});
+
+test("pulo sobe em cobertura (caixa do lobby) e pousa em cima", () => {
+  // Caixa simples de 0,95m no lobby do prédio, em (-8.6, 9.5)... usa a
+  // de (8.6, 9.5): corre pra cima dela e pula na hora certa.
+  const r = simularAndando(PredioMapa, { x: 8.6, z: 11.6, y: 0 }, { x: 0, z: -1 }, 0.8,
+    { pularEm: 0.1 });
+  assert.ok(r.trajeto.some((p) => p.y > 0.9), `altura do pulo ${Math.max(...r.trajeto.map((p) => p.y))}`);
+  assert.ok(r.y > 0.85, `pousou em cima da caixa: y=${r.y}`);
+});
+
+test("servidor não corrige quem sobe escada andando (sem rubber-band)", () => {
+  const rotas = [
+    ["predio", PredioMapa, { x: -4.9, z: 9.2, y: 0 }, { x: 0, z: -1 }],
+    ["favela", Favela, { x: -7, z: 15.4, y: 0 }, { x: 0, z: -1 }],
+    ["favela", Favela, { x: 17, z: 8.5, y: 0 }, { x: 0, z: -1 }],
+  ];
+  for (const c of Favela.CASAS.filter((c) => c.escadaLaje))
+    rotas.push(["favela", Favela,
+      { x: c.escadaLaje.x, z: c.escadaLaje.zBase + 0.8, y: c.escadaLaje.yBase }, { x: 0, z: -1 }]);
+  for (const [cenario, mapa, ini, dir] of rotas) {
+    const { sala, mensagens } = salaTiroDeTeste({ cenario });
+    const t0 = 9_000_000;
+    sala.entrar("a", "Fernando", t0);
+    const a = sala.jogadores.get("a");
+    Object.assign(a, { x: ini.x, z: ini.z, y: ini.y, ultimoMovEm: t0, protegidoAte: 0 });
+    const r = simularAndando(mapa, ini, dir, 5);
+    let ultimo = 0;
+    for (const p of r.trajeto) {
+      const agora = t0 + p.t * 1000;
+      if (agora - ultimo < 80) continue;
+      ultimo = agora;
+      sala.mover("a", +p.x.toFixed(3), +p.z.toFixed(3), +p.y.toFixed(3), 0, 0, agora);
+    }
+    const correcoes = mensagens.filter((m) => m.msg.tipo === "correcao").length;
+    assert.equal(correcoes, 0, `${cenario} ${JSON.stringify(ini)} sem correções`);
+    assert.ok(Math.hypot(a.x - r.x, a.z - r.z) < 0.6, "servidor acompanha o cliente");
+  }
+});
+
+test("controles: joystick com zona morta, corrida e strafe/ré livres", () => {
+  const parado = vetorJoystick(4, -3, 54);           // encostou de leve
+  assert.equal(parado.mag, 0);
+  const frente = vetorJoystick(0, -54, 54);          // empurrou pra cima
+  assert.ok(frente.y < -0.99 && frente.mag === 1 && frente.correndo);
+  const re = vetorJoystick(0, 30, 54);               // pra baixo = ré
+  assert.ok(re.y > 0.3 && !re.correndo);
+  const lado = vetorJoystick(54, 0, 54);             // pro lado = strafe
+  assert.ok(lado.x > 0.99);
+  const meio = vetorJoystick(0, -27, 54);            // meio empurrão anda devagar
+  assert.ok(meio.mag > 0.3 && meio.mag < 0.6);
+  const teclas = new Set();
+  const entrada = entradaMovimento({ teclas, joy: re, correrBotao: false });
+  assert.ok(entrada.frente < 0, "ré sem virar a câmera");
+  const correndo = entradaMovimento({ teclas, joy: parado, correrBotao: true });
+  assert.ok(correndo.correndo, "botão 🏃 corre");
+  // Botões grandes e rotulados no HTML; captura de ponteiro no cliente
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  for (const rotulo of ["PULAR", "ATIRAR", "RECARREGAR", "CORRER"])
+    assert.ok(html.includes(rotulo), `botão ${rotulo} rotulado`);
+  const cliente = readFileSync(new URL("../public/jogos/tiro-no-predio/game.js", import.meta.url), "utf8");
+  assert.ok(cliente.includes("setPointerCapture"), "multitoque com captura de ponteiro");
 });

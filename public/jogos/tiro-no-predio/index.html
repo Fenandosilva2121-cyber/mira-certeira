@@ -57,8 +57,8 @@
     <div id="banner" class="banner oculto" role="status"></div>
     <div id="toast" class="toast oculto" role="status"></div>
     <div id="dicas" class="dicas oculto" aria-hidden="true">
-      <span id="dica-joystick" class="dica dica-esq">🕹️ Joystick anda pra todo lado</span>
-      <span id="dica-olhar" class="dica dica-dir">Arraste pra mirar 👉</span>
+      <span id="dica-joystick" class="dica dica-esq">🕹️ Joystick anda pra todo lado · escada sobe andando</span>
+      <span id="dica-olhar" class="dica dica-dir">Arraste pra mirar · ⬆️ PULAR pula 👉</span>
     </div>
 
     <!-- Placar da partida -->
@@ -73,10 +73,19 @@
       <div id="joystick" class="joystick" aria-label="Mover">
         <div id="joystick-bola" class="joystick-bola"></div>
       </div>
+      <button id="btn-correr" class="ctl ctl-correr" type="button" aria-label="Correr (liga e desliga)">
+        <span class="ctl-icone">🏃</span><span class="ctl-rotulo">CORRER</span>
+      </button>
       <div class="botoes-acao">
-        <button id="btn-pular" class="ctl ctl-menor" type="button" aria-label="Pular">⤒</button>
-        <button id="btn-recarregar" class="ctl ctl-menor" type="button" aria-label="Recarregar">⟳</button>
-        <button id="btn-atirar" class="ctl ctl-atirar" type="button" aria-label="Atirar (segure)">🎯</button>
+        <button id="btn-recarregar" class="ctl ctl-recarregar" type="button" aria-label="Recarregar">
+          <span class="ctl-icone">⟳</span><span class="ctl-rotulo">RECARREGAR</span>
+        </button>
+        <button id="btn-pular" class="ctl ctl-pular" type="button" aria-label="Pular">
+          <span class="ctl-icone">⬆️</span><span class="ctl-rotulo">PULAR</span>
+        </button>
+        <button id="btn-atirar" class="ctl ctl-atirar" type="button" aria-label="Atirar (segure)">
+          <span class="ctl-icone">🎯</span><span class="ctl-rotulo">ATIRAR</span>
+        </button>
       </div>
     </div>
 
@@ -94,7 +103,7 @@
       <h1>🏢🏘️ Tiro no Prédio</h1>
       <p class="sub">Tiro <strong>online em primeira pessoa</strong> em dois cenários:
         o <strong>prédio</strong> de dois andares e a <strong>favela</strong> no morro ao fim de tarde.
-        Joystick pra andar, arraste pra mirar, botão grande pra atirar.
+        Joystick pra andar (escada sobe andando, sem pular), arraste pra mirar, botão grande pra atirar e ⬆️ <strong>PULAR</strong> pra subir em caixa e laje.
         Quem fizer <strong>15 abates</strong> primeiro vence (ou quem liderar em 5 minutos). 🎯</p>
       <div class="salas cenarios" role="radiogroup" aria-label="Escolha o cenário">
         <button class="sala-opcao cenario-predio selecionado" type="button" data-cenario="predio" role="radio" aria-checked="true">

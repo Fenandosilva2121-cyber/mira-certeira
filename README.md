@@ -98,9 +98,20 @@ renascimento em 3s com escudo de nascimento, placar ao vivo, pódio e
 jogar de novo. Sozinho ou com pouca gente, robôs 🤖 marcados completam
 até 6 combatentes e saem conforme humanos entram. Controles: joystick
 esquerdo anda em todas as direções (frente, ré e strafe) sem virar a
-câmera, arrastar à direita mira, botão grande de atirar (segurar),
-recarregar e pular; no PC, WASD + mouse (clique atira), R, Espaço,
+câmera, arrastar à direita mira, botões grandes e rotulados de
+**ATIRAR** (segurar), **⬆️ PULAR**, **RECARREGAR** e **🏃 CORRER**
+(liga/desliga; empurrar o joystick até o fim também corre), todos com
+captura de ponteiro pra multitoque firme (andar + mirar + atirar +
+pular ao mesmo tempo); no PC, WASD + mouse (clique atira), R, Espaço,
 Shift corre, Tab placar. Só a arma aparece em primeira pessoa, sem mão.
+**Escada sobe andando, sem pular**: a física dos mapas tem step-up
+(degrau/muretinha alcançável sobe no passo) e os degraus não bloqueiam
+o corpo — correção de 27/12/2026 depois do teste no Redmi, quando
+degraus, postes no meio dos becos, lojas na boca das escadarias e
+escadas de laje com base flutuante travavam o jogador; o servidor aceita
+o apoio da escada em vez de corrigir o jogador de volta (sem
+rubber-band, teleporte continua recusado). Pulo com buffer + coyote
+(~1,25m) pra subir em caixa/sofá/laje baixa e mira assistida leve.
 O servidor de sala é a autoridade do combate: valida velocidade e
 colisão do movimento, cadência e munição, e traça cada tiro contra o
 mesmo mapa do cenário (`predio.js`/`favela.js`, cópias idênticas nos

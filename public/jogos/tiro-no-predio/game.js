@@ -7,6 +7,7 @@
 // resposta imediata e confirma pelo evento do servidor.
 import * as Predio from "./predio.js";
 import * as Favela from "./favela.js";
+import { vetorJoystick, entradaMovimento as entradaPura } from "./controles.js";
 
 const MAPAS = { predio: Predio, favela: Favela };
 const { CAIXAS, ANDAR_Y, OLHO } = Predio; // construção visual do prédio
@@ -587,10 +588,16 @@ $("btn-fim-inicio").addEventListener("click", sairParaInicio);
 $("btn-virar-voltar").addEventListener("click", sairParaInicio);
 $("btn-menu").addEventListener("click", () => { document.exitPointerLock?.(); mostrar("tela-menu"); });
 $("btn-continuar").addEventListener("click", () => mostrar(null));
-$("btn-placar").addEventListener("click", () => {
-  desenharPlacar();
-  $("placar").classList.toggle("oculto");
-});
+let timerPlacar = null;
+function alternarPlacar(forcar) {
+  const abrir = forcar ?? $("placar").classList.contains("oculto");
+  if (abrir) desenharPlacar();
+  $("placar").classList.toggle("oculto", !abrir);
+  clearTimeout(timerPlacar);
+  if (abrir) timerPlacar = setTimeout(() => $("placar").classList.add("oculto"), 5000);
+}
+$("btn-placar").addEventListener("click", () => alternarPlacar());
+$("placar").addEventListener("pointerdown", () => alternarPlacar(false));
 
 function sairParaInicio() {
   fase = "inicio";
@@ -2609,15 +2616,15 @@ function construirDecoracaoFavela(grupo, tex, texBase) {
     m.position.set(x, y, z);
     grupoDetalhes.add(m);
   };
-  placa("MERCADINHO DA ESQUINA", "#14532d", "#ffe9a0", -9.5, 3.55, 16.06, 6.6);
-  placa("BAR DO ZÉ 🍻", "#7a2a1a", "#ffd9a0", 4.5, 3.3, 15.66, 5.2);
+  placa("MERCADINHO DA ESQUINA", "#14532d", "#ffe9a0", -11.9, 3.55, 16.06, 6.6);
+  placa("BAR DO ZÉ 🍻", "#7a2a1a", "#ffd9a0", 7.7, 3.3, 15.66, 5.2);
   placa("CAMPINHO ⚽", "#1d4c47", "#d8fbff", 17, 2.9, 1.74, 4.4);
   placa("BECO DAS FLORES 🌺", "#5e2a5e", "#ffd9ec", -7, 3.4, 12.24, 4.6);
 
   // Mercadinho: engradados de fruta e freezer na frente.
   const frutas = [];
   for (let i = 0; i < 5; i++) {
-    const cx = -12.4 + i * 1.45;
+    const cx = -14.2 + i * 1.35;
     grupoDetalhes.add(meshFundido([
       { geo: new THREE.BoxGeometry(1.25, 0.55, 0.9), x: cx, y: 0.28, z: 16.9 },
     ], new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 }), true));
@@ -2631,14 +2638,14 @@ function construirDecoracaoFavela(grupo, tex, texBase) {
   grupoDetalhes.add(instanciar(new THREE.SphereGeometry(0.17, 12, 10),
     new THREE.MeshStandardMaterial({ roughness: 0.45, envMapIntensity: 0.6 }), frutas, true));
   grupoDetalhes.add(meshFundido([
-    { geo: new THREE.BoxGeometry(1.7, 1.05, 0.85), x: -5.4, y: 0.53, z: 16.6 },
+    { geo: new THREE.BoxGeometry(1.7, 1.05, 0.85), x: -8.7, y: 0.53, z: 16.6 },
   ], new THREE.MeshStandardMaterial({
     color: 0xd8ecf4, roughness: 0.25, metalness: 0.3, envMapIntensity: 1.1,
   }), true));
 
   // Bar: guarda-sóis, garrafas e cadeiras nas mesas.
   const guardaSois = [], garrafas = [], cadeirasBar = [];
-  for (const [x, z] of [[1.8, 16.9], [4.5, 17.1], [7.2, 16.9]]) {
+  for (const [x, z] of [[5.9, 16.9], [7.7, 17.1], [9.5, 16.9]]) {
     guardaSois.push({ x, y: 2.35, z });
     grupoDetalhes.add(tuboEntre({ x, y: 0.7, z }, { x, y: 2.35, z }, 0.03, matEscuro));
     for (let b = 0; b < 3; b++)
@@ -3692,22 +3699,21 @@ window.addEventListener("keyup", (e) => {
   if (e.key.toLowerCase() === "tab") $("placar").classList.add("oculto");
 });
 
-let joyX = 0, joyY = 0;
+let joy = { x: 0, y: 0, mag: 0, correndo: false };
+let correrBotao = false;
 {
   // Joystick flutuante na metade esquerda: nasce onde o polegar toca.
   // Empurrar pra cima = frente, pra baixo = ré, pros lados = strafe —
   // tudo relativo ao olhar, sem precisar virar a câmera.
-  const joy = $("joystick"), bola = $("joystick-bola"), zona = $("zona-joystick");
+  const joyEl = $("joystick"), bola = $("joystick-bola"), zona = $("zona-joystick");
   const RAIO_JOY = 54;
   let joyId = null, origemX = 0, origemY = 0;
   const moverJoy = (e) => {
-    let dx = (e.clientX - origemX) / RAIO_JOY;
-    let dy = (e.clientY - origemY) / RAIO_JOY;
-    const mag = Math.hypot(dx, dy);
-    if (mag > 1) { dx /= mag; dy /= mag; }
-    joyX = dx; joyY = dy;
-    if (mag > 0.35) usarDica("joystick");
-    bola.style.transform = `translate(${dx * 39}px, ${dy * 39}px)`;
+    joy = vetorJoystick(e.clientX - origemX, e.clientY - origemY, RAIO_JOY);
+    if (joy.mag > 0.3) usarDica("joystick");
+    bola.style.transform =
+      `translate(${joy.x * 42}px, ${joy.y * 42}px)`;
+    joyEl.classList.toggle("correndo", joy.correndo || correrBotao);
   };
   zona.addEventListener("pointerdown", (e) => {
     if (joyId !== null) return;
@@ -3715,10 +3721,10 @@ let joyX = 0, joyY = 0;
     joyId = e.pointerId;
     origemX = e.clientX; origemY = e.clientY;
     const r = $("controles").getBoundingClientRect();
-    joy.style.position = "absolute";
-    joy.style.left = `${e.clientX - r.left}px`;
-    joy.style.top = `${e.clientY - r.top}px`;
-    joy.classList.add("flutuando");
+    joyEl.style.position = "absolute";
+    joyEl.style.left = `${e.clientX - r.left}px`;
+    joyEl.style.top = `${e.clientY - r.top}px`;
+    joyEl.classList.add("flutuando");
     try { zona.setPointerCapture(joyId); } catch { /* move ainda funciona */ }
     moverJoy(e);
   });
@@ -3727,36 +3733,63 @@ let joyX = 0, joyY = 0;
   });
   const soltarJoy = (e) => {
     if (e.pointerId !== joyId) return;
-    joyId = null; joyX = 0; joyY = 0;
+    joyId = null; joy = { x: 0, y: 0, mag: 0, correndo: false };
+    joyEl.classList.remove("correndo");
     bola.style.transform = "";
-    joy.style.position = ""; joy.style.left = ""; joy.style.top = "";
-    joy.classList.remove("flutuando");
+    joyEl.style.position = ""; joyEl.style.left = ""; joyEl.style.top = "";
+    joyEl.classList.remove("flutuando");
   };
   zona.addEventListener("pointerup", soltarJoy);
   zona.addEventListener("pointercancel", soltarJoy);
 }
 
-// Botões de ação (toque): atirar segurado, recarregar, pular.
+// Botões de ação (toque): atirar segurado, pular, recarregar e correr.
+// Cada botão captura o próprio ponteiro: o polegar pode deslizar um
+// pouco sem soltar o tiro, e andar + mirar + atirar + pular ao mesmo
+// tempo funciona (um pointerId por dedo).
 let segurandoAtirar = false;
 {
   const btnAtirar = $("btn-atirar");
+  let tiroId = null;
   const comecar = (e) => {
     e.preventDefault();
+    tiroId = e.pointerId;
+    try { btnAtirar.setPointerCapture(tiroId); } catch { /* segue sem */ }
     segurandoAtirar = true;
     btnAtirar.classList.add("pressionado");
     ctxAudio();
   };
   const parar = (e) => {
+    if (tiroId !== null && e.pointerId !== tiroId) return;
     e.preventDefault();
+    tiroId = null;
     segurandoAtirar = false;
     btnAtirar.classList.remove("pressionado");
   };
   btnAtirar.addEventListener("pointerdown", comecar);
   btnAtirar.addEventListener("pointerup", parar);
   btnAtirar.addEventListener("pointercancel", parar);
-  btnAtirar.addEventListener("pointerleave", parar);
-  $("btn-recarregar").addEventListener("pointerdown", (e) => { e.preventDefault(); tentarRecarregar(); });
-  $("btn-pular").addEventListener("pointerdown", (e) => { e.preventDefault(); tentarPular(); });
+  const apertar = (id, acao) => {
+    const btn = $(id);
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch { /* segue sem */ }
+      btn.classList.add("pressionado");
+      acao();
+    });
+    for (const ev of ["pointerup", "pointercancel"])
+      btn.addEventListener(ev, () => btn.classList.remove("pressionado"));
+  };
+  apertar("btn-recarregar", tentarRecarregar);
+  apertar("btn-pular", tentarPular);
+  // Correr é liga/desliga: toca uma vez e corre até tocar de novo
+  // (empurrar o joystick até o fim também corre, como antes).
+  $("btn-correr").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    correrBotao = !correrBotao;
+    $("btn-correr").classList.toggle("ligado", correrBotao);
+    if (correrBotao) toast("🏃 Correndo! Toque de novo pra andar.", 1400);
+  });
 }
 
 // Arrastar na metade direita = olhar/mirar. No PC, clique trava o mouse
@@ -3768,8 +3801,8 @@ const PITCH_MAX = 1.25;
   const tela = $("tela3d");
   const aplicarOlhar = (dx, dy, agora) => {
     const yawAntes = eu.yaw, pitchAntes = eu.pitch;
-    eu.yaw -= dx * 0.0042;
-    eu.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, eu.pitch - dy * 0.0036));
+    eu.yaw -= dx * 0.0048;
+    eu.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, eu.pitch - dy * 0.0041));
     const dt = Math.max(1, agora - ultimoT) / 1000;
     inerciaYaw = (eu.yaw - yawAntes) / dt;
     inerciaPitch = (eu.pitch - pitchAntes) / dt;
@@ -3792,6 +3825,7 @@ const PITCH_MAX = 1.25;
       if (e.button === 0) { segurandoAtirar = true; ctxAudio(); }
     }
     arrastandoOlhar = e.pointerId;
+    try { tela.setPointerCapture(e.pointerId); } catch { /* segue sem */ }
     ultimoX = e.clientX; ultimoY = e.clientY;
     ultimoT = performance.now(); inerciaYaw = 0; inerciaPitch = 0;
   });
@@ -3808,6 +3842,8 @@ const PITCH_MAX = 1.25;
       arrastandoOlhar = null;
       if (Math.abs(inerciaYaw) < 0.4) inerciaYaw = 0;
       if (Math.abs(inerciaPitch) < 0.4) inerciaPitch = 0;
+      inerciaYaw = Math.max(-2.6, Math.min(2.6, inerciaYaw));
+      inerciaPitch = Math.max(-1.6, Math.min(1.6, inerciaPitch));
     });
   document.addEventListener("mousemove", (e) => {
     if (!renderer || document.pointerLockElement !== renderer.domElement) return;
@@ -3824,23 +3860,25 @@ const PITCH_MAX = 1.25;
 }
 
 function entradaMovimento() {
-  let frente = 0, lado = 0;
-  if (teclas.has("w") || teclas.has("arrowup")) frente += 1;
-  if (teclas.has("s") || teclas.has("arrowdown")) frente -= 1;
-  if (teclas.has("a") || teclas.has("arrowleft")) lado -= 1;
-  if (teclas.has("d") || teclas.has("arrowright")) lado += 1;
-  frente += -joyY;
-  lado += joyX;
-  const magJoy = Math.hypot(joyX, joyY);
-  const mag = Math.max(frente || lado ? Math.min(1, Math.hypot(frente, lado)) : 0,
-    magJoy <= 0.12 ? 0 : Math.min(1, (magJoy - 0.12) / 0.88));
-  const correndo = teclas.has("shift") || magJoy > 0.94;
-  return { frente, lado, mag, correndo };
+  return entradaPura({ teclas, joy, correrBotao });
 }
 
+// Pulo com buffer + coyote: apertar um instante antes de pousar ou logo
+// depois de sair da beirada ainda pula. Altura ~1,25m: sobe em caixa,
+// sofá e mureta sem sofrimento. Escada não precisa de pulo (step-up).
+let puloPedidoEm = -Infinity, ultimoChaoEm = 0;
 function tentarPular() {
-  if (fase !== "jogando" || !eu.vivo || !noChao) return;
-  vy = 5.1;
+  if (fase !== "jogando" || !eu.vivo) return;
+  puloPedidoEm = performance.now();
+  executarPuloSeDer();
+}
+function executarPuloSeDer() {
+  const agora = performance.now();
+  if (fase !== "jogando" || !eu.vivo) return;
+  if (agora - puloPedidoEm > 160) return;
+  if (!noChao && agora - ultimoChaoEm > 130) return;
+  puloPedidoEm = -Infinity;
+  vy = 5.6;
   noChao = false;
   som(220, 0.08, "sine", 0.05);
 }
@@ -3856,6 +3894,30 @@ function tentarRecarregar() {
   }, 2100);
 }
 
+// Mira assistida leve: se um inimigo visível está a poucos graus da
+// mira, o tiro puxa 45% do caminho até ele. Ajuda no celular sem tirar
+// a graça (o servidor continua traçando o raio e decidindo o dano).
+function miraAssistida() {
+  let melhor = null, melhorAng = 0.065; // ~3,7 graus
+  for (const r of remotos.values()) {
+    if (!r.vivo) continue;
+    const dx = r.alvoX - eu.x, dz = r.alvoZ - eu.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1.2 || dist > 42) continue;
+    let dYaw = Math.atan2(dx, dz) - eu.yaw;
+    dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw));
+    const pitchAlvo = Math.atan2((r.alvoY + 1.25) - (eu.y + OLHO), dist);
+    const dPitch = pitchAlvo - eu.pitch;
+    const ang = Math.hypot(dYaw, dPitch);
+    if (ang >= melhorAng) continue;
+    if (!mapaAtual().visaoLivre(eu.x, eu.y + OLHO, eu.z, r.alvoX, r.alvoY + 1.25, r.alvoZ))
+      continue;
+    melhorAng = ang;
+    melhor = { yaw: eu.yaw + dYaw * 0.45, pitch: eu.pitch + dPitch * 0.45 };
+  }
+  return melhor || { yaw: eu.yaw, pitch: eu.pitch };
+}
+
 let ultimoTiroLocal = 0;
 function tentarAtirar(agora) {
   if (fase !== "jogando" || !eu.vivo || eu.recarregando) return;
@@ -3863,7 +3925,8 @@ function tentarAtirar(agora) {
   if (eu.municao <= 0) { tentarRecarregar(); return; }
   ultimoTiroLocal = agora;
   eu.municao--;
-  enviarWs({ tipo: "atirar", yaw: eu.yaw, pitch: eu.pitch });
+  const mira = miraAssistida();
+  enviarWs({ tipo: "atirar", yaw: mira.yaw, pitch: mira.pitch });
   // Resposta imediata: som, clarão, recuo e rastro previsto.
   somTiro(0);
   recuo = 1;
@@ -3918,17 +3981,20 @@ function atualizarEu(dt, agora) {
     const mov = mapaAtual().moverComColisao(eu.x, eu.z, eu.y, velEu.x * dt, velEu.z * dt);
     const andou = Math.hypot(mov.x - eu.x, mov.z - eu.z) / Math.max(dt, 0.001);
     eu.x = mov.x; eu.z = mov.z;
+    if (mov.y > eu.y) { eu.y = mov.y; vy = 0; noChao = true; } // step-up da escada/mureta
     if (andou > 0.5 && noChao) somPasso(agora, correndo);
     if (andou < velReal * 0.25) velEu = { x: velEu.x * 0.4, z: velEu.z * 0.4 };
     eu.andando = andou;
   } else eu.andando = 0;
 
-  // Gravidade, escadas e pouso.
+  // Gravidade, escadas e pouso. No chão, acompanha a rampa da escada
+  // subindo e descendo (snap suave); fora dele, gravidade de verdade.
   const chao = mapaAtual().alturaChao(eu.x, eu.z, eu.y);
-  if (noChao && vy <= 0 && chao <= eu.y + 0.02 && eu.y - chao < 0.6) {
-    eu.y = chao; // acompanha rampa/degrau descendo sem flutuar
+  if (noChao && vy <= 0 && chao <= eu.y + 0.68 && eu.y - chao < 0.75) {
+    eu.y += (chao - eu.y) * Math.min(1, dt * 22);
+    if (Math.abs(chao - eu.y) < 0.01) eu.y = chao;
   } else {
-    vy -= 13.5 * dt;
+    vy -= 12.5 * dt;
     eu.y += vy * dt;
     const chaoNovo = mapaAtual().alturaChao(eu.x, eu.z, eu.y);
     if (vy <= 0 && eu.y <= chaoNovo + 0.02) {
@@ -3939,6 +4005,10 @@ function atualizarEu(dt, agora) {
     } else if (eu.y > chaoNovo + 0.05) {
       noChao = false;
     }
+  }
+  if (noChao) {
+    ultimoChaoEm = agora;
+    executarPuloSeDer(); // pulo apertado um instante antes de pousar
   }
   if (mapaAtual().posicaoLivre(eu.x, eu.z, eu.y) === false) {
     // Encostou num móvel ao pousar: sobe pro topo dele em vez de travar.

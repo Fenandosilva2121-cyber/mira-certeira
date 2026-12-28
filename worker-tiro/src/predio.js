@@ -112,18 +112,18 @@ paredeH(4, -18, -10.5, 0, { portas: [{ em: -14 }] });
 paredeV(10.5, -3.5, 4, 0, { portas: [{ em: 0 }] });                    // copa
 paredeH(-3.5, 10.5, 18, 0, { portas: [{ em: 14 }] });
 paredeH(4, 10.5, 18, 0, { portas: [{ em: 14 }] });
-paredeV(-6, 4, 12, 0, { portas: [{ em: 10.5 }] });                     // escritório SO
-paredeV(6, 4, 12, 0, { portas: [{ em: 10.5 }] });                      // sala de espera SE
+paredeV(-6, 9.65, 12, 0, { portas: [{ em: 10.5 }] });                     // escritório SO (ao sul da escada)
+paredeV(6, 9.65, 12, 0, { portas: [{ em: 10.5 }] });                      // sala de espera SE (ao sul da escada)
 paredeH(4, -10.5, -6.4, 0);                                            // fecha o canto do arquivo
 paredeH(4, 6.4, 10.5, 0);
 
 // ---------- Paredes do andar superior ----------
 const U = ANDAR_Y;
-paredeH(-2, -18, -4, U, { portas: [{ em: -12 }] });
-caixa(-2.85, -2, 2.3, 0.35, U, U + ANDAR_Y, "vidro");                  // reunião superior
+paredeH(-2, -18, -4, U, { portas: [{ em: -12 }, { em: -4.9, larg: 2.4 }] }); // -4.9 = topo da escada oeste
+caixa(-2.65, -2, 1.9, 0.35, U, U + ANDAR_Y, "vidro");                  // reunião superior (recuo p/ porta da escada)
 caixa(0.85, -2, 2.3, 0.35, U, U + ANDAR_Y, "vidro");
 caixa(-1, -2, 1.7, 0.35, U + 2.35, U + ANDAR_Y, "vidro");
-paredeH(-2, 2, 18, U, { portas: [{ em: 3.8 }, { em: 11 }] }); // 3.8 = porta da reunião
+paredeH(-2, 2, 18, U, { portas: [{ em: 3.8 }, { em: 4.9, larg: 2.4 }, { em: 11 }] }); // 3.8 reunião, 4.9 topo da escada leste
 paredeV(-7, -12, -2, U, { portas: [{ em: -7 }] });
 paredeV(5, -12, -2, U, { portas: [{ em: -7 }] });
 paredeV(-10.5, -2, 12, U, { portas: [{ em: 2 }, { em: 8 }] });         // sala oeste superior
@@ -220,11 +220,12 @@ export const NASCIMENTOS = [
 const dentro = (x, z, x1, x2, z1, z2) => x >= x1 && x <= x2 && z >= z1 && z <= z2;
 
 // Altura do chão sob (x,z) para quem está com os pés em peY: o apoio mais
-// alto que dá pra alcançar com um degrau de até 0,56m (subir escada,
-// sofá, caixa baixa). Quem cai de cima pousa no apoio de baixo.
+// alto que dá pra alcançar com um degrau de até 0,68m (subir escada,
+// muretinha de laje, vaso). Quem cai de cima pousa no apoio de baixo.
+export const DEGRAU_MAX = 0.68;
 export function alturaChao(x, z, peY) {
   let melhor = 0;
-  const teto = peY + 0.56;
+  const teto = peY + DEGRAU_MAX;
   for (const [x1, x2, z1, z2] of LAJES)
     if (dentro(x, z, x1, x2, z1, z2) && ANDAR_Y <= teto && ANDAR_Y > melhor)
       melhor = ANDAR_Y;
@@ -246,6 +247,10 @@ export function alturaChao(x, z, peY) {
 export function posicaoLivre(x, z, peY) {
   if (Math.abs(x) > LIMITE_X || Math.abs(z) > LIMITE_Z) return false;
   for (const c of CAIXAS) {
+    // Degrau de escada não bloqueia o corpo: quem manda no apoio é o
+    // alturaChao (rampa suave). Sem isso, a caixa do degrau da frente
+    // trava o jogador no meio da escadaria.
+    if (c.tipo === "degrau") continue;
     if (c.y1 <= peY + 0.45 || c.y0 >= peY + 1.65) continue;
     const dx = Math.max(Math.abs(x - c.x) - c.w / 2, 0);
     const dz = Math.max(Math.abs(z - c.z) - c.d / 2, 0);
@@ -254,16 +259,31 @@ export function posicaoLivre(x, z, peY) {
   return true;
 }
 
-// Move deslizando nas paredes (subpassos + eixo a eixo, igual ao Labirinto).
+// Move deslizando nas paredes (subpassos + eixo a eixo) com STEP-UP:
+// se o passo bate numa muretinha/degrau alcançável, sobe nele andando,
+// sem precisar pular. Devolve também o y novo quando subiu um degrau.
 export function moverComColisao(x, z, peY, dx, dz) {
+  let y = peY;
   const dist = Math.hypot(dx, dz);
   const passos = Math.max(1, Math.ceil(dist / 0.07));
+  const tentar = (nx, nz, sx, sz) => {
+    if (posicaoLivre(nx, nz, y)) return true;
+    // Amostra o apoio no centro e na borda do corpo (mureta de laje fica
+    // na borda do raio antes de ficar sob o centro).
+    const comp = Math.hypot(sx, sz) || 1;
+    for (const [ax, az] of [[nx, nz],
+        [nx + sx / comp * RAIO, nz + sz / comp * RAIO]]) {
+      const apoio = alturaChao(ax, az, y);
+      if (apoio > y + 0.04 && posicaoLivre(nx, nz, apoio)) { y = apoio; return true; }
+    }
+    return false;
+  };
   for (let i = 0; i < passos; i++) {
     const px = dx / passos, pz = dz / passos;
-    if (posicaoLivre(x + px, z, peY)) x += px;
-    if (posicaoLivre(x, z + pz, peY)) z += pz;
+    if (tentar(x + px, z, px, 0)) x += px;
+    if (tentar(x, z + pz, 0, pz)) z += pz;
   }
-  return { x, z };
+  return { x, z, y };
 }
 
 // Raio contra as caixas do prédio: devolve o impacto mais perto ou null.

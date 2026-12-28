@@ -201,30 +201,54 @@ for (let bi = 0; bi < BANDAS.length; bi++) {
   }
 }
 
-// Escadas externas pra algumas lajes (pelo beco do lado, sem fechar a passagem).
+// Escadas externas pra algumas lajes (pelo beco do lado, sem fechar a
+// passagem). A corrida é longa e a base nasce no chão de onde ela parte
+// (rua ou terraço de baixo) — antes a base flutuava um nível acima do
+// chão e não tinha como subir andando. A mureta da frente ganha um vão
+// alinhado com a faixa da escada pra entrar na laje sem pular.
+function abrirVaoMureta(c, laneX) {
+  const fz = c.z + c.d / 2 + 0.02, topo = c.yLaje;
+  for (let i = CAIXAS.length - 1; i >= 0; i--) {
+    const m = CAIXAS[i];
+    if (m.tipo !== "mureta" || Math.abs(m.z - fz) > 0.05 ||
+        Math.abs(m.y0 - topo) > 0.05) continue;
+    const x1 = m.x - m.w / 2, x2 = m.x + m.w / 2;
+    const v1 = laneX - 0.58, v2 = laneX + 0.58;
+    if (x2 <= v1 || x1 >= v2) continue;
+    CAIXAS.splice(i, 1);
+    if (v1 > x1) caixa((x1 + v1) / 2, fz, v1 - x1, 0.16, topo, topo + 0.52, "mureta");
+    if (x2 > v2) caixa((v2 + x2) / 2, fz, x2 - v2, 0.16, topo, topo + 0.52, "mureta");
+  }
+}
 const lajesComEscada = CASAS.filter((c) => c.laje && c.y1 - c.y0 < 4 && rnd() < 0.5);
 for (const c of lajesComEscada) {
   const beco = BECOS_X.find(([b1, b2]) =>
     Math.abs(b2 - (c.x - c.w / 2)) < 1.2 || Math.abs(b1 - (c.x + c.w / 2)) < 1.2);
   if (!beco) continue;
   const ladoOeste = Math.abs(beco[1] - (c.x - c.w / 2)) < 1.2;
-  const ex1 = ladoOeste ? beco[1] - 1.05 : beco[0] + 0.05;
-  const ex2 = ladoOeste ? beco[1] - 0.05 : beco[0] + 1.05;
-  const zTopo = c.z + c.d / 2 - 0.4;
-  const zBase = Math.min(zTopo + 4.6, c.z + c.d / 2 + 4.8);
-  escada(ex1, ex2, zTopo, zBase, "z", c.y0, c.yLaje);
-  c.escadaLaje = { x: (ex1 + ex2) / 2, zTopo, zBase };
+  const ex1 = ladoOeste ? beco[1] - 1.0 : beco[0] + 0.05;
+  const ex2 = ladoOeste ? beco[1] - 0.05 : beco[0] + 1.0;
+  // Topo ao lado do meio da casa: dá pra virar pra laje sem cair da
+  // beirada da escada no meio da curva.
+  const zTopo = c.z - 0.4;
+  const zBase = zTopo + 7.0;
+  const yBase = alturaSolo((ex1 + ex2) / 2, zBase - 0.3);
+  escada(ex1, ex2, zTopo, zBase, "z", yBase, c.yLaje);
+  abrirVaoMureta(c, (ex1 + ex2) / 2);
+  c.escadaLaje = { x: (ex1 + ex2) / 2, zTopo, zBase, yBase };
 }
 
 // ---------- Rua principal: mercadinho, bar, carros e cobertura ----------
-// Mercadinho (sudoeste) com marquise e balcão pra rua.
-caixa(-9.5, 14.3, 7, 3.4, 0, 3.1, "loja");
-caixa(-9.5, 16.35, 7.4, 0.9, 2.45, 2.62, "marquise");
-caixa(-9.5, 16.15, 6.4, 0.7, 0, 1.05, "balcao-favela");
-// Barzinho (centro-sul) com mesas e cadeiras na calçada.
-caixa(4.5, 14.1, 6, 3, 0, 2.9, "loja");
-caixa(4.5, 16.0, 6.4, 1.1, 2.35, 2.52, "marquise");
-for (const [x, z] of [[1.8, 16.9], [4.5, 17.1], [7.2, 16.9], [3.1, 15.9], [5.9, 15.9]])
+// Mercadinho (sudoeste) com marquise e balcão pra rua — fora da boca
+// do beco x=-7, que é a entrada da escadaria.
+caixa(-11.9, 14.3, 6, 3.4, 0, 3.1, "loja");
+caixa(-11.9, 16.35, 6.4, 0.9, 2.45, 2.62, "marquise");
+caixa(-11.9, 16.15, 5.6, 0.7, 0, 1.05, "balcao-favela");
+// Barzinho (centro-sul) com mesas e cadeiras na calçada — fora da boca
+// do beco x=3.
+caixa(7.7, 14.1, 5, 3, 0, 2.9, "loja");
+caixa(7.7, 16.0, 5.4, 1.1, 2.35, 2.52, "marquise");
+for (const [x, z] of [[5.9, 16.9], [7.7, 17.1], [9.5, 16.9], [6.6, 15.9], [8.8, 15.9]])
   caixa(x, z, 0.85, 0.85, 0, 0.78, "mesa-bar");
 // Banca de feira e carros estacionados na rua (cobertura forte).
 caixa(-18.5, 16.6, 3.4, 1.6, 0, 1.1, "banca");
@@ -238,12 +262,12 @@ caixa(-21.5, 14.6, 1.0, 2.2, 0, 1.12, "moto");
 caixa(12.2, 4.6, 1.1, 1.1, 0, 0.95, "caixa-favela");
 caixa(12.2, 4.6, 0.85, 0.85, 0.95, 1.72, "caixa-favela");
 caixa(21.8, 10.6, 1.1, 1.1, 0, 0.95, "caixa-favela");
-caixa(17, 7.2, 2.6, 0.55, 0, 0.62, "muro-baixo");   // muretinha do campinho
+caixa(14.4, 7.2, 2.6, 0.55, 0, 0.62, "muro-baixo");   // muretinha do campinho (fora da boca da escadaria)
 caixa(17, 11.2, 2.6, 0.55, 0, 0.62, "muro-baixo");
 for (const [x, z] of [[11.6, 10.8], [22.4, 4.2], [22.4, 11], [15.5, 3.4]])
   caixa(x, z, 0.42, 0.42, 0, 2.6, "arvore");
 caixa(19.8, 6.4, 0.8, 0.8, 0, 1.0, "tonel");
-caixa(14.2, 9.6, 0.8, 0.8, 0, 1.0, "tonel");
+caixa(14.2, 8.0, 0.8, 0.8, 0, 1.0, "tonel");   // fora da faixa da escada da praça
 
 // ---------- Cobertura espalhada: caixas, tonéis, muretas, postes ----------
 // Posições fixas nos becos e vielas (sem fechar a passagem).
@@ -256,7 +280,7 @@ const COBERTURA = [
   [20.6, -3.1, "caixa-favela"], [-20.2, -10.1, "tonel"], [-11.6, -10.2, "caixa-favela"],
   [-2.0, -10.1, "tonel"], [9.6, -10.2, "caixa-favela"], [20.4, -10.1, "muro-baixo"],
   [-12, -17.6, "caixa-favela"], [0, -17.7, "muro-baixo"], [12, -17.6, "tonel"],
-  [-6.9, 13.4, "tonel"], [9.2, 13.6, "caixa-favela"], [-15.5, 13.2, "caixa-favela"],
+  [-4.9, 13.4, "tonel"], [9.2, 13.6, "caixa-favela"], [-15.5, 13.2, "caixa-favela"],
 ];
 for (const [x, z, tipo] of COBERTURA) {
   const y = alturaSolo(x, z);
@@ -271,9 +295,9 @@ for (const [x, z, tipo] of COBERTURA) {
 }
 // Postes de luz (colisão fina) na rua, na praça e nos becos.
 export const POSTES = [
-  [-20, 13.2], [-12, 13.2], [-4, 13.2], [4, 13.2], [12, 13.2], [20, 13.2],
-  [11.4, 6.8], [22.6, 7.6], [-17, 10.9], [-7, 3.9], [3, -3.1], [17, -10.1],
-  [-17, -10.1], [3, 10.9], [-7, -17.5], [11, -17.5],
+  [-20, 13.2], [-15.4, 13.2], [-4, 13.2], [5.4, 13.2], [12, 13.2], [20, 13.2],
+  [11.4, 6.8], [22.6, 7.6], [-18.05, 10.9], [-8.05, 3.9], [1.95, -3.1], [15.95, -10.1],
+  [-15.95, -10.1], [4.05, 9.2], [-8.05, -17.5], [11, -17.5],
 ];
 for (const [x, z] of POSTES) {
   const y = alturaSolo(x, z);
@@ -310,10 +334,11 @@ export const NASCIMENTOS = [
 const dentro = (x, z, x1, x2, z1, z2) => x >= x1 && x <= x2 && z >= z1 && z <= z2;
 
 // Altura do chão sob (x,z) para quem está com os pés em peY: o apoio mais
-// alto alcançável com um degrau de até 0,56m (terraço, escadaria, laje,
-// caixa). Quem cai de cima pousa no apoio de baixo.
+// alto alcançável com um degrau de até 0,68m (terraço, escadaria, laje,
+// muretinha). Quem cai de cima pousa no apoio de baixo.
+export const DEGRAU_MAX = 0.68;
 export function alturaChao(x, z, peY) {
-  const teto = peY + 0.56;
+  const teto = peY + DEGRAU_MAX;
   let melhor = 0;
   const solo = alturaSolo(x, z);
   if (solo <= teto && solo > melhor) melhor = solo;
@@ -337,6 +362,10 @@ export function posicaoLivre(x, z, peY) {
   if (x < LIMITES.x1 + 0.3 || x > LIMITES.x2 - 0.3 ||
       z < LIMITES.z1 + 0.3 || z > LIMITES.z2 - 0.3) return false;
   for (const c of CAIXAS) {
+    // Degrau de escadaria não bloqueia o corpo: quem manda no apoio é o
+    // alturaChao (rampa suave). Sem isso, a caixa do degrau da frente
+    // (inclusive a da escada da laje ao lado) trava o jogador no beco.
+    if (c.tipo === "degrau-favela") continue;
     if (c.y1 <= peY + 0.45 || c.y0 >= peY + 1.65) continue;
     const dx = Math.max(Math.abs(x - c.x) - c.w / 2, 0);
     const dz = Math.max(Math.abs(z - c.z) - c.d / 2, 0);
@@ -345,16 +374,31 @@ export function posicaoLivre(x, z, peY) {
   return true;
 }
 
-// Move deslizando nas paredes (subpassos + eixo a eixo, igual ao prédio).
+// Move deslizando nas paredes (subpassos + eixo a eixo) com STEP-UP:
+// se o passo bate numa muretinha/degrau alcançável, sobe nele andando,
+// sem precisar pular. Devolve também o y novo quando subiu um degrau.
 export function moverComColisao(x, z, peY, dx, dz) {
+  let y = peY;
   const dist = Math.hypot(dx, dz);
   const passos = Math.max(1, Math.ceil(dist / 0.07));
+  const tentar = (nx, nz, sx, sz) => {
+    if (posicaoLivre(nx, nz, y)) return true;
+    // Amostra o apoio no centro e na borda do corpo (mureta de laje fica
+    // na borda do raio antes de ficar sob o centro).
+    const comp = Math.hypot(sx, sz) || 1;
+    for (const [ax, az] of [[nx, nz],
+        [nx + sx / comp * RAIO, nz + sz / comp * RAIO]]) {
+      const apoio = alturaChao(ax, az, y);
+      if (apoio > y + 0.04 && posicaoLivre(nx, nz, apoio)) { y = apoio; return true; }
+    }
+    return false;
+  };
   for (let i = 0; i < passos; i++) {
     const px = dx / passos, pz = dz / passos;
-    if (posicaoLivre(x + px, z, peY)) x += px;
-    if (posicaoLivre(x, z + pz, peY)) z += pz;
+    if (tentar(x + px, z, px, 0)) x += px;
+    if (tentar(x, z + pz, 0, pz)) z += pz;
   }
-  return { x, z };
+  return { x, z, y };
 }
 
 // Raio contra as caixas da favela: devolve o impacto mais perto ou null.
@@ -417,8 +461,8 @@ export function nomeArea(x, z, y) {
   if (y > solo + 2.1) return "Laje";
   if (x >= PRACA.x1 && z >= PRACA.z1 && z <= PRACA.z2) return "Pracinha";
   if (z >= 12) {
-    if (x > -13.5 && x < -5.5) return "Mercadinho";
-    if (x > 0.5 && x < 8.5) return "Barzinho";
+    if (x > -15.5 && x < -8.5) return "Mercadinho";
+    if (x > 4.8 && x < 10.5) return "Barzinho";
     return "Rua principal";
   }
   if (z < -16) return "Alto do morro";
@@ -463,9 +507,9 @@ NOS_BRUTOS.push([11.2, 9.7, 0.7]); // escada da praça
 for (const c of CASAS) {
   if (!c.escadaLaje) continue;
   const e = c.escadaLaje;
-  NOS_BRUTOS.push([e.x, e.zBase - 0.4, c.y0]);
+  NOS_BRUTOS.push([e.x, e.zBase - 0.4, e.yBase]);
   for (const t of [0.25, 0.5, 0.75])
-    NOS_BRUTOS.push([e.x, e.zBase + (e.zTopo - e.zBase) * t, c.y0 + (c.yLaje - c.y0) * t]);
+    NOS_BRUTOS.push([e.x, e.zBase + (e.zTopo - e.zBase) * t, e.yBase + (c.yLaje - e.yBase) * t]);
   NOS_BRUTOS.push([e.x, e.zTopo + 0.5, c.yLaje]);
   NOS_BRUTOS.push([c.x, c.z, c.yLaje]);
 }

@@ -170,9 +170,10 @@ body {
 }
 .hud-botoes { display: flex; gap: 6px; pointer-events: auto; }
 .btn-icone {
-  font-size: 1.05rem; cursor: pointer; border-radius: 12px;
+  font-size: 1.15rem; cursor: pointer; border-radius: 12px;
   border: 1px solid rgba(196, 168, 255, .5); background: rgba(18, 8, 46, .78);
-  color: var(--texto); padding: 5px 10px;
+  color: var(--texto); padding: 8px 12px; min-width: 46px; min-height: 44px;
+  touch-action: manipulation;
 }
 .toast {
   position: absolute; top: 16%; left: 50%; transform: translateX(-50%); z-index: 5;
@@ -199,7 +200,7 @@ body {
 }
 /* Zona grande na metade esquerda: o joystick nasce onde o polegar toca */
 #zona-joystick {
-  position: absolute; left: 0; bottom: 0; width: 48%; height: 72vh;
+  position: absolute; left: 0; bottom: 0; width: 44%; height: 100%; min-height: 62vh;
   pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .joystick {
@@ -396,7 +397,10 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .municao small { color: var(--suave); font-size: .95rem; }
 .municao #recarregando { color: #ffd166; font-size: .82rem; animation: dica-pulsa .5s ease-in-out infinite alternate; }
 @media (pointer: coarse) and (hover: none) {
-  .municao { bottom: 150px; right: 12px; }
+  .municao { bottom: 212px; right: 12px; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 430px) {
+  .municao { bottom: 184px; }
 }
 .mira { width: auto; height: auto; background: none; box-shadow: none; }
 .mira::before, .mira::after {
@@ -446,19 +450,66 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .placar li.eu { border: 1px solid var(--destaque); }
 .placar .bolinha { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid rgba(255,255,255,.7); }
 .placar .nums { margin-left: auto; color: var(--suave); font-variant-numeric: tabular-nums; }
+.botoes-acao {
+  position: relative; width: 236px; height: 196px; flex: none;
+  pointer-events: none;
+}
+.botoes-acao .ctl {
+  position: absolute; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px; padding: 4px;
+}
+.ctl-icone { font-size: 1.9rem; line-height: 1.05; pointer-events: none; }
+.ctl-rotulo {
+  font-size: .58rem; font-weight: 900; letter-spacing: .06em;
+  pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+}
 .ctl-atirar {
-  width: 104px; height: 104px; font-size: 2.3rem;
+  right: 0; bottom: 0; width: 112px; height: 112px;
   background: rgba(201, 42, 42, .62); border-color: rgba(255, 180, 170, .9);
   box-shadow: 0 0 0 3px rgba(229, 56, 59, .3), 0 10px 26px rgba(0,0,0,.45);
 }
+.ctl-atirar .ctl-icone { font-size: 2.5rem; }
 .ctl-atirar.pressionado {
   background: rgba(229, 56, 59, .95); transform: scale(.93);
   box-shadow: 0 0 0 5px rgba(255, 135, 135, .55), 0 0 26px rgba(229,56,59,.85);
 }
-.ctl-menor { width: 62px; height: 62px; font-size: 1.5rem; }
-.botoes-acao { align-items: flex-end; }
-#btn-recarregar { margin-bottom: 34px; }
-#btn-pular { margin-bottom: 6px; }
+.ctl-pular {
+  right: 122px; bottom: 14px; width: 88px; height: 88px;
+  background: rgba(31, 111, 63, .68); border-color: rgba(155, 255, 190, .95);
+  box-shadow: 0 0 0 3px rgba(46, 160, 90, .35), 0 10px 26px rgba(0,0,0,.45);
+}
+.ctl-pular .ctl-icone { font-size: 2.1rem; }
+.ctl-pular .ctl-rotulo { font-size: .72rem; }
+.ctl-recarregar {
+  right: 128px; bottom: 112px; width: 76px; height: 76px;
+  background: rgba(43, 26, 94, .68);
+}
+.ctl-recarregar .ctl-icone { font-size: 1.7rem; }
+.ctl-recarregar .ctl-rotulo { font-size: .5rem; }
+.ctl-correr {
+  position: absolute; left: 158px; bottom: 128px; z-index: 5;
+  width: 74px; height: 74px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px; padding: 4px;
+  background: rgba(43, 26, 94, .6);
+}
+.ctl-correr .ctl-icone { font-size: 1.6rem; }
+.ctl-correr.ligado {
+  background: rgba(240, 140, 0, .9); border-color: #ffd98a; color: #381c02;
+  box-shadow: 0 0 0 3px rgba(255, 176, 46, .5), 0 0 20px rgba(240,140,0,.8);
+}
+.joystick.correndo {
+  border-color: rgba(255, 217, 138, .98);
+  box-shadow: 0 0 0 3px rgba(255, 176, 46, .45), 0 0 22px rgba(240,140,0,.65);
+}
+/* Celular deitado baixinho: cluster um pouco menor, sem sumir o rotulo */
+@media (orientation: landscape) and (max-height: 430px) {
+  .botoes-acao { width: 208px; height: 168px; }
+  .ctl-atirar { width: 98px; height: 98px; }
+  .ctl-pular { right: 106px; bottom: 10px; width: 80px; height: 80px; }
+  .ctl-recarregar { right: 110px; bottom: 98px; width: 68px; height: 68px; }
+  .ctl-correr { left: 146px; bottom: 108px; width: 66px; height: 66px; }
+  .joystick { width: 118px; height: 118px; }
+}
 
 /* Cards de cenário (Prédio × Favela) na tela de entrada */
 .cenarios { max-width: 640px; }
