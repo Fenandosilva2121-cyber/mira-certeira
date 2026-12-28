@@ -241,7 +241,11 @@ body {
 
 .painel {
   position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 13px; text-align: center;
+  align-items: center; justify-content: flex-start;
+  /* "safe center": centraliza quando cabe, mas nunca corta o topo
+     quando o conteúdo é mais alto que a tela (print de 28/12/2026:
+     entrada deitada virou cartãozinho cortado, sem nome/cenários). */
+  justify-content: safe center; gap: 13px; text-align: center;
   padding: 18px 14px; overflow-y: auto;
   background: linear-gradient(180deg, rgba(23,16,43,.45), rgba(23,16,43,.88));
 }
@@ -805,3 +809,129 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .espera-sala strong { font-size: 1.15rem; }
 .espera-sala span { font-size: .88rem; line-height: 1.35; }
 .espera-sala .btn { pointer-events: auto; }
+
+/* ---------- Celular deitado (landscape, altura baixa) ----------
+   Print do Fernando em 28/12/2026: "A tela ficou pequena assim" — o
+   palco 16:9 encolhia pela altura ((100dvh - 62px) * 16/9 ≈ 530px de
+   largura numa tela de 800px) e a entrada, desenhada pra tela em pé,
+   virava um cartão pequeno no meio, cortado no topo: nome, cenários,
+   sala pública/criar sala/código ficavam fora da área visível.
+   Correção: deitado, o palco ocupa a tela toda e a entrada vira duas
+   colunas compactas (esquerda nome + cenários, direita sala + ações),
+   com rolagem interna suave se ainda faltar altura. Em pé, nada muda. */
+@media (orientation: landscape) and (max-height: 500px) {
+  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .topo { flex: none; max-width: none; padding: 5px 12px; }
+  .marca { font-size: 1rem; }
+  .topo .btn { padding: 5px 12px; font-size: .92rem; }
+  .palco-wrap {
+    flex: 1; min-height: 0; max-width: none;
+    padding: 0 8px 8px; display: flex;
+  }
+  .palco {
+    flex: 1; min-height: 0; width: 100%; height: auto;
+    aspect-ratio: auto; border-radius: 14px;
+  }
+  .rodape { display: none; }
+
+  .painel {
+    justify-content: flex-start; justify-content: safe center;
+    overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 14px; gap: 8px;
+  }
+
+  /* Entrada em duas colunas: tudo alcançável sem rolar em ~360px de
+     altura útil, e com rolagem interna se a barra do Chrome apertar. */
+  #tela-inicio {
+    display: grid; grid-template-columns: 1fr 1fr;
+    grid-auto-flow: row dense; align-content: safe center;
+    align-items: start; column-gap: 16px; row-gap: 8px;
+  }
+  #tela-inicio > h1 {
+    grid-column: 1 / -1; text-align: center;
+    font-size: clamp(1.35rem, 6.5vh, 1.9rem); line-height: 1.1;
+  }
+  #tela-inicio .sub { display: none; }
+  #tela-inicio .cenarios { grid-column: 1; max-width: none; }
+  #tela-inicio .campo { grid-column: 1; width: 100%; font-size: .85rem; }
+  #tela-inicio .campo input { padding: 8px 12px; font-size: 1rem; }
+  #tela-inicio .salas-modo { grid-column: 2; max-width: none; }
+  #tela-inicio .linha-codigo { grid-column: 2; width: 100%; }
+  #tela-inicio .linha-codigo input { padding: 8px 10px; }
+  #tela-inicio .sala-opcao { padding: 7px 5px; gap: 2px; border-radius: 13px; }
+  #tela-inicio .sala-opcao small { display: none; }
+  #tela-inicio .sala-icone { font-size: 1.55rem; }
+  #tela-inicio .sala-opcao strong { font-size: .92rem; }
+  #tela-inicio .escolhas {
+    grid-column: 2; width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  #tela-inicio #btn-jogar { grid-column: 1 / -1; }
+  #tela-inicio .btn-grande { padding: 10px 20px; font-size: 1.12rem; }
+  #tela-inicio .btn-escolha { padding: 9px 10px; font-size: .98rem; }
+  #tela-inicio #aviso-conta {
+    grid-column: 1 / -1; justify-self: center;
+    font-size: .8rem; line-height: 1.35; max-width: 860px;
+  }
+  #tela-inicio .erro, #tela-inicio #btn-ir-publica {
+    grid-column: 1 / -1; justify-self: center;
+  }
+  #tela-inicio .linha-botoes { grid-column: 1 / -1; }
+  #tela-inicio .linha-botoes .btn { padding: 6px 14px; font-size: .92rem; }
+  #tela-inicio #instalar-dica { grid-column: 1 / -1; justify-self: center; }
+
+  /* Convite pelo link e sala criada: faixa larga e compacta, botões
+     lado a lado, nada cortado. */
+  #tela-inicio .convite-sala, #tela-inicio .sala-criada {
+    grid-column: 1 / -1; justify-self: center;
+    width: min(780px, 100%); padding: 10px 14px; gap: 7px;
+  }
+  .convite-sala p, .sala-criada p { font-size: .84rem; line-height: 1.35; }
+  .sala-criada input { padding: 8px 10px; }
+  .sala-criada .linha-botoes { width: 100%; flex-wrap: nowrap; }
+  .sala-criada .btn-escolha { padding: 8px 10px; font-size: .95rem; }
+
+  /* Menu de pausa (qualidade/compartilhar) e pódio: botões largos,
+     rolagem interna, nenhum fora da tela. */
+  #tela-menu .btn, #tela-fim .btn { width: min(430px, 94%); }
+  #tela-menu .sub { display: block; font-size: .9rem; }
+  #tela-fim .podio { max-height: 36dvh; }
+  .placar { max-height: calc(100% - 16px); overflow-y: auto; }
+  .espera-sala { top: 12%; max-height: calc(100% - 24px); overflow-y: auto; }
+
+  /* Conta/login e ranking por cima da entrada: caixa larga e baixa,
+     com rolagem própria — fechar e botões sempre alcançáveis. */
+  .modal { padding: 8px; }
+  .modal-caixa {
+    max-width: min(660px, 97vw); max-height: calc(100dvh - 16px);
+    padding: 14px 18px; gap: 9px; border-radius: 14px;
+  }
+  .modal-caixa h2 { font-size: 1.25rem; }
+  .modal .btn-grande { padding: 10px 20px; }
+  .modal .rank-abas .aba { padding: 7px 4px; }
+  #form-conta { gap: 9px; }
+  #form-conta input { padding: 9px 12px; }
+  .modal .linha-rank, .modal .linha-hist { padding: 7px 11px; }
+
+  /* Convite em faixa horizontal e sala criada em duas colunas, pra o
+     botão principal caber sem rolar muito na altura baixa. */
+  #tela-inicio .convite-sala {
+    flex-direction: row; flex-wrap: wrap; justify-content: center;
+  }
+  .convite-sala p { flex: 1 1 280px; }
+  #tela-inicio .sala-criada {
+    display: grid; grid-template-columns: 1fr 1fr;
+    align-items: center; column-gap: 14px;
+  }
+  .sala-criada > strong { grid-column: 1 / -1; }
+  .sala-criada > p { grid-column: 1; grid-row: 2 / span 2; text-align: left; }
+  .sala-criada > input { grid-column: 2; }
+  .sala-criada .linha-botoes { grid-column: 2; }
+  .sala-criada .btn-grande { grid-column: 1 / -1; }
+  .sala-criada #sala-criada-aviso { grid-column: 1 / -1; }
+  /* Com a caixa da sala criada aberta, o aviso de conta e os links do
+     rodapé saem da frente (voltam ao trocar de modo de sala). */
+  #tela-inicio:has(#sala-criada:not(.oculto)) #aviso-conta,
+  #tela-inicio:has(#sala-criada:not(.oculto)) > .linha-botoes { display: none; }
+}

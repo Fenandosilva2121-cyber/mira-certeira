@@ -1097,3 +1097,44 @@ test("upgrade visual referência: HUD moderno sem mexer nos controles", () => {
   assert.match(js, /toneisDecor/);
   assert.match(js, /alcaTopo/);
 });
+
+test("entrada deitada: tela cheia em duas colunas, nada cortado", () => {
+  // Print do Fernando em 28/12/2026 ("A tela ficou pequena assim"):
+  // celular deitado no Chrome, palco 16:9 encolhido pela altura e
+  // entrada em pé virando cartão pequeno cortado no topo — nome,
+  // cenários e modos de sala fora da área visível.
+  const css = readFileSync(new URL("../public/jogos/tiro-no-predio/styles.css", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../public/jogos/tiro-no-predio/index.html", import.meta.url), "utf8");
+  // Painel nunca corta o topo quando o conteúdo passa da altura.
+  assert.match(css, /\.painel \{[^}]*justify-content: safe center/s);
+  // Bloco deitado de altura baixa existe e manda no layout.
+  const bloco = css.slice(css.lastIndexOf("@media (orientation: landscape) and (max-height: 500px)"));
+  assert.ok(bloco.length > 500, "media query deitado existe");
+  // Palco ocupa a tela toda deitado (sem encolher pelo 16:9).
+  assert.match(bloco, /\.palco \{[^}]*flex: 1;[^}]*width: 100%;[^}]*aspect-ratio: auto/s);
+  assert.match(bloco, /body \{[^}]*height: 100dvh/s);
+  // Entrada em duas colunas: cenários+nome à esquerda, sala+ações à
+  // direita, título/aviso/links atravessando, rolagem interna suave.
+  assert.match(bloco, /#tela-inicio \{[^}]*display: grid; grid-template-columns: 1fr 1fr/s);
+  assert.match(bloco, /#tela-inicio \.cenarios \{ grid-column: 1/);
+  assert.match(bloco, /#tela-inicio \.campo \{ grid-column: 1/);
+  assert.match(bloco, /#tela-inicio \.salas-modo \{ grid-column: 2/);
+  assert.match(bloco, /#tela-inicio \.escolhas \{[^}]*grid-column: 2/s);
+  assert.match(bloco, /\.painel \{[^}]*overflow-y: auto/s);
+  // Estados por cima da entrada também cabem deitados: convite,
+  // sala criada, menu (qualidade), pódio, placar e conta/ranking.
+  for (const trecho of [".convite-sala", ".sala-criada", "#tela-menu .btn",
+                        ".placar { max-height:", ".modal-caixa {"])
+    assert.ok(bloco.includes(trecho), `deitado cobre ${trecho}`);
+  assert.match(bloco, /\.modal-caixa \{[^}]*max-height: calc\(100dvh - 16px\)/s);
+  // Todas as opções continuam no HTML da entrada.
+  for (const trecho of ['id="in-nome-jogador"', 'data-cenario="predio"',
+                        'data-cenario="favela"', 'data-cenario="porto"',
+                        'data-sala="publica"', 'data-sala="criar"',
+                        'data-sala="privada"', 'id="btn-jogar"',
+                        'id="btn-inicio-criar"', 'id="btn-inicio-ranking"',
+                        'id="btn-qualidade"'])
+    assert.ok(html.includes(trecho), `entrada tem ${trecho}`);
+  // Em pé continua grande: media portrait do palco flexível intacta.
+  assert.match(css, /@media \(orientation: portrait\) and \(max-width: 820px\) \{\s*body \{ display: flex/);
+});

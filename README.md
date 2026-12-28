@@ -22,7 +22,10 @@ no Prédio, um Worker separado pra cada jogo).
 O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
 e cards com capa desenhada em SVG. Nos cinco jogos o fluxo é o mesmo: entrada em pé
 com **Jogar sem conta / Criar conta / Entrar**, e o pedido pra virar o
-celular de lado só aparece depois de tocar em Jogar.
+celular de lado só aparece depois de tocar em Jogar. No Tiro no Prédio, se a
+pessoa já estiver com o celular deitado, a entrada ocupa a tela toda em duas
+colunas compactas (nome + cenários à esquerda, sala + ações à direita), com
+rolagem interna — nada cortado (correção de 28/12/2026).
 
 **Floresta Aberta** é um mundo aberto 3D (Three.js via CDN cdnjs, com
 mensagem clara se a biblioteca não carregar; o service worker guarda a
