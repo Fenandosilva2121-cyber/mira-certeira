@@ -103,7 +103,17 @@ câmera, arrastar à direita mira, botões grandes e rotulados de
 (liga/desliga; empurrar o joystick até o fim também corre), todos com
 captura de ponteiro pra multitoque firme (andar + mirar + atirar +
 pular ao mesmo tempo); no PC, WASD + mouse (clique atira), R, Espaço,
-Shift corre, Tab placar. Só a arma aparece em primeira pessoa, sem mão.
+Shift corre, Tab placar. **Upgrade visual estilo CS 1.6 remasterizado**
+(27/12/2026, só visual/HUD — mecânica, controles, mapas e balanceamento
+intactos): HUD clássico com radar verde circular em cima à esquerda,
+vida e munição grandes em âmbar nos cantos de baixo, mira verde que abre
+ao mover/atirar, killfeed/placar militares; arma grande no canto inferior
+direito com **mãos de luva inteiras** (esquerda no guarda-mão, direita no
+punho, manga oliva), recarga animada com o carregador saindo na mão;
+personagens de uniforme militar oliva/cáqui (cor do jogador no colete);
+favela com clima arenoso/dourado e céu azul natural, oclusão de ambiente
+falsa (sujeira assada nas texturas + sombras de contato fundidas) e
+anisotropia máxima do aparelho.
 **Escada sobe andando, sem pular**: a física dos mapas tem step-up
 (degrau/muretinha alcançável sobe no passo) e os degraus não bloqueiam
 o corpo — correção de 27/12/2026 depois do teste no Redmi, quando

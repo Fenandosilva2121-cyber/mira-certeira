@@ -519,3 +519,120 @@ kbd { background: #2b1a5e; border: 1px solid var(--borda); border-radius: 5px; p
 .cenario-favela.selecionado { background: linear-gradient(180deg, rgba(224,122,63,.95), rgba(150,72,32,.95)); }
 .cenarios .sala-icone { font-size: 2.5rem; }
 .cenarios strong { font-size: 1.12rem; }
+
+/* ---------- HUD clássico estilo CS 1.6 remasterizado ----------
+   Radar verde circular em cima à esquerda, vida/munição grandes em
+   âmbar nos cantos de baixo, killfeed e placar militares. Só visual:
+   botões de toque mantêm tamanho, posição e rótulo da correção. */
+.hud { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
+.radar-wrap { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+#minimapa {
+  width: 118px; height: 118px; border-radius: 50%;
+  border: 2px solid rgba(110, 255, 140, .75);
+  background: rgba(6, 26, 10, .94);
+  box-shadow: 0 0 0 3px rgba(0,0,0,.45), 0 0 18px rgba(60,255,110,.28), inset 0 0 24px rgba(0,0,0,.6);
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #minimapa { width: 92px; height: 92px; }
+}
+.hud-info {
+  background: rgba(10, 22, 10, .78); border: 1px solid rgba(110,255,140,.4);
+  color: #b9ffc6; border-radius: 4px; font-size: .74rem; padding: 3px 8px;
+}
+.hud-esq .hud-abates {
+  background: rgba(10, 22, 10, .72); border: 1px solid rgba(255,176,46,.45);
+  border-radius: 4px; color: #ffd98a; min-width: 0; padding: 3px 10px;
+}
+.hud-esq .hud-abates small { color: #c9b37a; }
+.hud-centro .hud-item {
+  background: rgba(12, 18, 8, .72); border: 1px solid rgba(255,176,46,.5);
+  border-radius: 4px;
+}
+.hud-centro .hud-item small { color: #c9b37a; }
+.hud-tempo strong { color: #ffb02e; text-shadow: 0 2px 0 rgba(0,0,0,.65); }
+.lider { background: rgba(12,18,8,.66); color: #ffd98a; border-radius: 4px; }
+.hud-botoes .btn-icone {
+  background: rgba(12, 18, 8, .78); border: 1px solid rgba(255,176,46,.5);
+  border-radius: 4px;
+}
+/* Vida grande embaixo à esquerda (acima do joystick no toque) */
+.hud-vida-classico {
+  position: absolute; left: 16px; bottom: 18px; z-index: 3; pointer-events: none;
+  display: flex; align-items: flex-end; gap: 16px;
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  color: #ffb02e; text-shadow: 0 2px 0 rgba(0,0,0,.7), 0 0 14px rgba(255,150,0,.35);
+}
+.hud-numero { display: flex; align-items: baseline; gap: 7px; }
+.hud-numero strong { font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.hud-simbolo { font-size: 1.5rem; font-weight: 900; }
+.hud-escudo { color: #9fd8ff; text-shadow: 0 2px 0 rgba(0,0,0,.7), 0 0 14px rgba(90,180,255,.4); }
+.hud-vida-classico .barra-vida {
+  width: 118px; height: 7px; margin-bottom: 8px; border-radius: 2px;
+  background: rgba(0,0,0,.55); border: 1px solid rgba(255,176,46,.5);
+}
+#vida-nivel { border-radius: 0; background: linear-gradient(90deg, #d98a00, #ffb02e); }
+#vida-nivel.baixa { background: linear-gradient(90deg, #c92a2a, #ff5b4d); }
+@media (pointer: coarse) and (hover: none) {
+  .hud-vida-classico { bottom: 218px; left: 14px; }
+  .hud-numero strong { font-size: 2.1rem; }
+  .hud-vida-classico .barra-vida { width: 92px; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 430px) {
+  .hud-vida-classico { bottom: 190px; }
+}
+/* Munição grande embaixo à direita (acima dos botões no toque) */
+.municao {
+  background: none; border: none; border-radius: 0; padding: 0;
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  color: #ffb02e; align-items: baseline;
+  text-shadow: 0 2px 0 rgba(0,0,0,.7), 0 0 14px rgba(255,150,0,.35);
+}
+.municao-arma {
+  font-size: .78rem; font-weight: 900; letter-spacing: .14em; color: #ffd98a;
+  margin-right: 4px;
+}
+.municao strong { font-size: 2.5rem; line-height: 1; color: #ffb02e; }
+.municao small { font-size: 1.35rem; color: #e8c98a; font-weight: 800; }
+.municao #recarregando { color: #ffd166; font-size: .8rem; letter-spacing: .08em; }
+@media (pointer: coarse) and (hover: none) {
+  .municao strong { font-size: 2.1rem; }
+}
+/* Mira verde clássica com abertura dinâmica */
+.mira { --abertura: 7px; width: 0; height: 0; }
+.mira::before, .mira::after { content: none; }
+.mira-linha {
+  position: absolute; background: #7dff6a;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.75), 0 0 6px rgba(90,255,90,.55);
+}
+.mira-cima, .mira-baixo { width: 2.5px; height: 11px; left: -1.25px; }
+.mira-cima { bottom: var(--abertura); }
+.mira-baixo { top: var(--abertura); }
+.mira-esq, .mira-dir { height: 2.5px; width: 11px; top: -1.25px; }
+.mira-esq { right: var(--abertura); }
+.mira-dir { left: var(--abertura); }
+.mira-ponto {
+  position: absolute; width: 3px; height: 3px; left: -1.5px; top: -1.5px;
+  background: #7dff6a; box-shadow: 0 0 0 1px rgba(0,0,0,.75);
+}
+/* Killfeed e placar militares */
+.killfeed { top: 64px; }
+.killfeed div {
+  background: rgba(16, 10, 6, .82); border: 1px solid rgba(255,90,70,.55);
+  border-radius: 3px; color: #f2e2c8; font-size: .82rem;
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+}
+.killfeed .eu { border-color: #ffb02e; color: #ffd98a; background: rgba(40,26,6,.88); }
+.placar {
+  background: rgba(10, 16, 8, .96); border: 2px solid rgba(255,176,46,.65);
+  border-radius: 6px; font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+}
+.placar h3 { color: #ffb02e; letter-spacing: .06em; text-transform: uppercase; font-size: 1rem; }
+.placar li { background: rgba(46, 58, 34, .55); border-radius: 3px; color: #eef2df; }
+.placar li.eu { border: 1px solid #ffb02e; background: rgba(84, 62, 18, .6); }
+.placar .nums { color: #ffd98a; }
+.banner {
+  background: rgba(24, 18, 8, .94); border: 2px solid #ffb02e; border-radius: 6px;
+  color: #ffe9bd; font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  letter-spacing: .02em;
+}
+.banner.bom { background: rgba(14, 42, 20, .94); border-color: #7dff6a; color: #dcffdc; }

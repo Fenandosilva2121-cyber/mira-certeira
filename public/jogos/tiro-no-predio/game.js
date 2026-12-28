@@ -180,6 +180,7 @@ function atualizarVirar() {
   $("controles").classList.toggle("oculto", !emJogo);
   $("mira").classList.toggle("oculto", !emJogo);
   $("municao").classList.toggle("oculto", !emJogo);
+  $("hud-vida-classico").classList.toggle("oculto", !emJogo);
   $("dicas").classList.toggle("oculto", !(emJogo && dicasAtivas));
   $("dica-joystick").classList.toggle("oculto", dicasUsadas.joystick);
   $("dica-olhar").classList.toggle("oculto", dicasUsadas.olhar);
@@ -637,6 +638,9 @@ function atualizarHud() {
   $("hud-placar").textContent = `${eu.abates} · ${eu.mortes}`;
   $("hud-meta").textContent = `Meta: ${meta} abates`;
   $("municao-num").textContent = eu.municao;
+  const restaEscudo = Math.max(0, eu.protegidoAte - Date.now());
+  $("hud-escudo").classList.toggle("oculto", !(eu.vivo && restaEscudo > 0));
+  if (restaEscudo > 0) $("escudo-num").textContent = Math.ceil(restaEscudo / 1000);
   $("municao-num").style.color = eu.municao === 0 ? "#ff8787" : "";
   $("recarregando").classList.toggle("oculto", !eu.recarregando);
   const sufixo = cenarioAtual === "predio" && eu.y > 2.2 ? " · 2º andar" : "";
@@ -669,6 +673,7 @@ function nivelQualidade() {
     : qualidade === "alta" ? 2 : 0;
 }
 let renderer, cena, camera, grupoPersonagens, arma, flashArma, luzFlash;
+let armaMag = null, maoEsquerda = null, inicioRecargaVisual = 0;
 let luzesCena = [], luzLua = null, luzSpotLobby = null;
 let grupoCidade = null, grupoDetalhes = null, grupoUltra = null;
 let grupoHalos = null, grupoVolumetrico = null, poeiraAr = null;
@@ -682,7 +687,7 @@ function texturaCanvas(desenhar, w = 512, h = 512) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = Math.min(16, renderer?.capabilities?.getMaxAnisotropy?.() || 8);
   return t;
 }
 // Mapa de dados (normal/rugosidade): sem correção de cor.
@@ -693,7 +698,7 @@ function texturaDados(desenhar, w = 512, h = 512) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.LinearSRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = Math.min(16, renderer?.capabilities?.getMaxAnisotropy?.() || 8);
   return t;
 }
 // Normal map gerado de um desenho de alturas (Sobel), pra relevo de
@@ -721,7 +726,7 @@ function mapaNormal(desenharAltura, w = 512, h = 512, forca = 2.2) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.LinearSRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = Math.min(16, renderer?.capabilities?.getMaxAnisotropy?.() || 8);
   return t;
 }
 // Rugosidade procedural: base + manchas (claro = áspero, escuro = polido).
@@ -774,6 +779,15 @@ function criarTexturas() {
     for (let x = 0; x <= w; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
     g.strokeStyle = "rgba(255,252,240,.5)"; g.lineWidth = 2;
     for (let x = 3; x <= w; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    // Oclusão assada: escurece cantos e escorrido de sujeira clássico.
+    const aoParede = g.createLinearGradient(0, h * 0.55, 0, h);
+    aoParede.addColorStop(0, "rgba(70,55,35,0)");
+    aoParede.addColorStop(1, "rgba(70,55,35,.34)");
+    g.fillStyle = aoParede; g.fillRect(0, h * 0.55, w, h * 0.45);
+    for (let i = 0; i < 18; i++) {
+      g.fillStyle = `rgba(105,88,60,${0.05 + Math.random() * 0.09})`;
+      g.fillRect(Math.random() * w, Math.random() * h * 0.4, 4 + Math.random() * 9, 120 + Math.random() * 320);
+    }
     g.fillStyle = "#4c3d2c"; g.fillRect(0, h - 46, w, 46);           // rodapé
     g.fillStyle = "#8a7a5f"; g.fillRect(0, h - 52, w, 6);
     g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, h - 46, w, 5);
@@ -2112,6 +2126,10 @@ function criarTexturasFavela() {
       g.restore();
       g.strokeStyle = "rgba(90,70,48,.5)"; g.lineWidth = 5; g.strokeRect(bx, by, bw, bh);
     }
+    const aoReboco = g.createLinearGradient(0, h * 0.5, 0, h);
+    aoReboco.addColorStop(0, "rgba(80,60,38,0)");
+    aoReboco.addColorStop(1, "rgba(80,60,38,.4)");
+    g.fillStyle = aoReboco; g.fillRect(0, h * 0.5, w, h * 0.5);
     g.fillStyle = "rgba(70,54,36,.55)"; g.fillRect(0, h - 60, w, 60); // rodapé sujo
   }, 1024, 1024);
   tex.rebocoNormal = mapaNormal((g, w, h) => {
@@ -2163,6 +2181,12 @@ function criarTexturasFavela() {
     }
     g.strokeStyle = "rgba(80,72,58,.7)"; g.lineWidth = 6;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.moveTo(0, 0); g.lineTo(0, h); g.stroke();
+    // Areia/poeira assentada e escurecimento de contato nas bordas.
+    ruido(g, w, h, ["#c9b18a", "#b89a6e", "#d8c49c"], 2600, 2);
+    const aoConcreto = g.createLinearGradient(0, h * 0.6, 0, h);
+    aoConcreto.addColorStop(0, "rgba(66,54,38,0)");
+    aoConcreto.addColorStop(1, "rgba(66,54,38,.3)");
+    g.fillStyle = aoConcreto; g.fillRect(0, h * 0.6, w, h * 0.4);
   });
   tex.concretoNormal = mapaNormal((g, w, h) => {
     ruido(g, w, h, ["#707070", "#909090", "#808080"], 12000, 2);
@@ -2210,9 +2234,9 @@ function criarTexturasFavela() {
   }, 512, 512, 2.6);
   // Chão do beco: pedra portuguesa / concreto com juntas.
   tex.beco = texturaCanvas((g, w, h) => {
-    g.fillStyle = "#8d8272"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#9a8a6e"; g.fillRect(0, 0, w, h); // pedra com areia
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      g.fillStyle = (x + y) % 2 ? "#978b78" : "#847968";
+      g.fillStyle = (x + y) % 2 ? "#a6957a" : "#91826a";
       g.fillRect(x * 128, y * 128, 128, 128);
     }
     ruido(g, w, h, ["#766a58", "#a39884", "#6a5f4e"], 9000, 3);
@@ -2429,14 +2453,16 @@ function construirCeuFavela(grupo) {
   const rnd = aleatorioSemeado(777);
   const texCeu = texturaCanvas((g, w, h) => {
     const grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, "#3a4a8a");
-    grad.addColorStop(0.38, "#7a6aa8");
-    grad.addColorStop(0.62, "#d97a5a");
-    grad.addColorStop(0.8, "#f2a65a");
-    grad.addColorStop(1, "#f7c873");
+    // Céu clássico das referências: azul natural em cima, horizonte
+    // arenoso/dourado embaixo.
+    grad.addColorStop(0, "#5f96c8");
+    grad.addColorStop(0.34, "#93b8d8");
+    grad.addColorStop(0.58, "#d9c49a");
+    grad.addColorStop(0.8, "#eec27e");
+    grad.addColorStop(1, "#f7d894");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 90; i++) { // nuvens finas rosadas
-      g.fillStyle = `rgba(255,${170 + Math.floor(rnd() * 60)},${150 + Math.floor(rnd() * 60)},${0.1 + rnd() * 0.22})`;
+      g.fillStyle = `rgba(255,${244 + Math.floor(rnd() * 11)},${228 + Math.floor(rnd() * 24)},${0.14 + rnd() * 0.26})`;
       g.beginPath();
       g.ellipse(rnd() * w, h * 0.3 + rnd() * h * 0.5, 60 + rnd() * 190, 7 + rnd() * 16, 0, 0, 7);
       g.fill();
@@ -2944,13 +2970,13 @@ function montarCena(cenario) {
   criarAmbiente(cenarioAtual); // reflexos PBR do cenário
 
   if (cenarioAtual === "favela") {
-    cena.background = new THREE.Color(0xf2a65a);
-    cena.fog = new THREE.Fog(0xe8a06a, 55, 215);
+    cena.background = new THREE.Color(0x9fc3e0);
+    cena.fog = new THREE.Fog(0xe3c298, 60, 230);
     // Fim de tarde dourado: céu quente, chão terroso, sol baixo no oeste
     // com sombras longas (única luz com sombra, orçamento de celular).
-    cena.add(new THREE.HemisphereLight(0xffd9b0, 0x6e4a34, 0.85));
-    cena.add(new THREE.AmbientLight(0xffe0c0, 0.22));
-    luzLua = new THREE.DirectionalLight(0xffb35c, 3.1);
+    cena.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, 0.95));
+    cena.add(new THREE.AmbientLight(0xffe8c8, 0.2));
+    luzLua = new THREE.DirectionalLight(0xffd9a0, 3.25);
     luzLua.position.set(-58, 34, 14);
     luzLua.castShadow = true;
     luzLua.shadow.camera.left = -38; luzLua.shadow.camera.right = 38;
@@ -2960,6 +2986,7 @@ function montarCena(cenario) {
     luzLua.shadow.mapSize.set(2048, 2048);
     luzLua.shadow.bias = -0.0003;
     luzLua.shadow.normalBias = 0.03;
+    luzLua.shadow.radius = 5;
     cena.add(luzLua);
     // Luzes quentes do mercadinho, do bar e da pracinha (sem sombra).
     const pontos = [
@@ -2994,6 +3021,7 @@ function montarCena(cenario) {
     luzLua.shadow.mapSize.set(2048, 2048);
     luzLua.shadow.bias = -0.0003;
     luzLua.shadow.normalBias = 0.025;
+    luzLua.shadow.radius = 5;
     cena.add(luzLua);
     // Foco quente dos pendentes sobre o lobby (sem sombra).
     luzSpotLobby = new THREE.SpotLight(0xffbe78, 190, 22, 0.95, 0.85, 1.6);
@@ -3017,6 +3045,7 @@ function montarCena(cenario) {
     construirPredio(criarTexturas());
     construirAtmosfera();
   }
+  construirSombrasContato();
   grupoPersonagens = new THREE.Group();
   cena.add(grupoPersonagens);
   sincronizarRemotos();
@@ -3024,6 +3053,38 @@ function montarCena(cenario) {
   iniciarEfeitos();
   redimensionar();
   aplicarQualidade();
+}
+
+// Oclusão de ambiente falsa: manchas escuras fundidas sob objetos e
+// coberturas (mesas, caixas, carros, tonéis), um draw call por cenário.
+function construirSombrasContato() {
+  const mapa = mapaAtual();
+  const tex = texturaCanvas((g, w, h) => {
+    const grad = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, "rgba(0,0,0,.85)");
+    grad.addColorStop(0.62, "rgba(0,0,0,.42)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  }, 128, 128);
+  const ignorar = new Set(["parede", "parede-cor", "vidro", "janela", "grade",
+    "limite", "piso", "teto", "laje-favela", "muro-contencao", "degrau",
+    "degrau-favela", "escada", "rampa"]);
+  const partes = [];
+  for (const c of mapa.CAIXAS) {
+    if (ignorar.has(c.tipo) || c.tipo.startsWith("casa-")) continue;
+    const altura = c.y1 - c.y0;
+    if (altura < 0.35 || c.w > 7 || c.d > 7) continue;
+    partes.push({
+      geo: new THREE.PlaneGeometry(c.w + 0.85, c.d + 0.85),
+      x: c.x, y: c.y0 + 0.025, z: c.z, rx: -Math.PI / 2,
+    });
+  }
+  if (!partes.length) return;
+  const mesh = meshFundido(partes, new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.5, depthWrite: false,
+  }));
+  mesh.renderOrder = 1;
+  cena.add(mesh);
 }
 
 function redimensionar() {
@@ -3036,7 +3097,7 @@ function redimensionar() {
 }
 window.addEventListener("resize", redimensionar);
 
-// ---------- Arma em primeira pessoa (sem mão — só a arma) ----------
+// ---------- Arma em primeira pessoa com mãos de luva (estilo CS) ----------
 function criarArma() {
   arma = new THREE.Group();
   // Metal com marcações gravadas, trilho, supressor, mira holográfica.
@@ -3061,7 +3122,7 @@ function criarArma() {
     color: 0x1e2126, roughness: 0.42, metalness: 0.8, envMapIntensity: 1.1,
   });
   const matDetalhe = new THREE.MeshStandardMaterial({
-    color: 0xb03a3e, roughness: 0.4, metalness: 0.55, envMapIntensity: 0.9,
+    color: 0x5a6238, roughness: 0.55, metalness: 0.35, envMapIntensity: 0.9,
   });
   const corpo = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.13, 0.52), matMetal);
   // Trilho superior com dentes.
@@ -3085,13 +3146,19 @@ function criarArma() {
   for (let i = 0; i < 5; i++) for (const sx of [-0.036, 0.036])
     furos.push({ x: sx, y: 0.01, z: -0.4 + i * 0.05, rz: Math.PI / 2 });
   arma.add(instanciar(new THREE.CylinderGeometry(0.011, 0.011, 0.006, 10), matPreto, furos));
-  // Carregador curvado em segmentos.
+  // Carregador curvado em segmentos (grupo próprio pra animar a recarga).
+  armaMag = new THREE.Group();
   for (let i = 0; i < 3; i++) {
     const seg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.1, 0.085), matPreto);
     seg.position.set(0, -0.11 - i * 0.075, -0.05 - i * 0.028);
     seg.rotation.x = 0.16 + i * 0.14;
-    arma.add(seg);
+    armaMag.add(seg);
   }
+  const baseMag = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.03, 0.1), matDetalhe);
+  baseMag.position.set(0, -0.335, -0.125);
+  baseMag.rotation.x = 0.42;
+  armaMag.add(baseMag);
+  arma.add(armaMag);
   const coronha = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.115, 0.22), matPreto);
   coronha.position.set(0, -0.008, 0.35);
   const apoio = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.16, 0.045), matDetalhe);
@@ -3125,6 +3192,54 @@ function criarArma() {
   arma.add(corpo, cano, supressor, guardaMao, coronha, apoio, punho,
     guardaGatilho, seletor, baseMira, aroMira, lente, pontoVermelho, miraDianteira);
 
+  // Mãos de luva inteiras segurando a arma, como nas referências:
+  // esquerda abraça o guarda-mão, direita no punho com dedo no gatilho.
+  // Luva preta sem dedos (ponta dos dedos de pele), manga verde-oliva e
+  // antebraço saindo da parte de baixo da tela — nada de pedaço solto.
+  const matLuva = new THREE.MeshStandardMaterial({
+    color: 0x23211e, roughness: 0.88, metalness: 0.05, envMapIntensity: 0.45,
+  });
+  const matPeleMao = new THREE.MeshStandardMaterial({
+    color: 0xd9a678, roughness: 0.62, envMapIntensity: 0.4,
+  });
+  const matManga = new THREE.MeshStandardMaterial({
+    color: 0x4c5533, roughness: 0.95, envMapIntensity: 0.3,
+  });
+  const dedo = (x, y, z, rx, ry, rz, comp = 0.055) => ([
+    { geo: new THREE.CapsuleGeometry(0.016, comp, 4, 10), x, y, z, rx, ry, rz },
+  ]);
+  // Mão esquerda (grupo próprio: acompanha o carregador na recarga).
+  maoEsquerda = new THREE.Group();
+  const palmaE = [];
+  palmaE.push({ geo: new THREE.SphereGeometry(0.052, 16, 12), x: -0.012, y: -0.062, z: -0.32, sx: 1.15, sy: 0.72, sz: 1.5 });
+  for (let i = 0; i < 4; i++) // dedos enrolados por cima do guarda-mão
+    palmaE.push(...dedo(0.012, -0.018, -0.395 + i * 0.05, 0, 0, Math.PI / 2.25, 0.05));
+  palmaE.push(...dedo(-0.055, -0.045, -0.27, 0.7, 0, 0.9, 0.045)); // polegar
+  maoEsquerda.add(meshFundido(palmaE, matLuva));
+  const pontasE = [];
+  for (let i = 0; i < 4; i++)
+    pontasE.push({ geo: new THREE.SphereGeometry(0.015, 10, 8), x: 0.052, y: -0.038, z: -0.395 + i * 0.05 });
+  maoEsquerda.add(meshFundido(pontasE, matPeleMao));
+  // Antebraço esquerdo: manga oliva + pele, saindo pra baixo-esquerda.
+  maoEsquerda.add(tuboEntre({ x: -0.03, y: -0.07, z: -0.3 }, { x: -0.17, y: -0.34, z: 0.02 }, 0.052, matManga));
+  maoEsquerda.add(tuboEntre({ x: -0.155, y: -0.3, z: -0.02 }, { x: -0.2, y: -0.44, z: 0.1 }, 0.047, matPeleMao));
+  arma.add(maoEsquerda);
+  // Mão direita no punho, dedo indicador estendido pro gatilho.
+  const maoDireita = new THREE.Group();
+  const palmaD = [];
+  palmaD.push({ geo: new THREE.SphereGeometry(0.052, 16, 12), x: 0.012, y: -0.16, z: 0.185, sx: 1.05, sy: 1.35, sz: 0.95, rx: 0.42 });
+  for (let i = 0; i < 3; i++) // dedos enrolados no punho
+    palmaD.push(...dedo(-0.01, -0.13 - i * 0.042, 0.145 + i * 0.02, 0.42, 0, Math.PI / 2.2, 0.045));
+  palmaD.push(...dedo(0.045, -0.115, 0.13, 0.9, 0, -0.7, 0.04)); // polegar
+  maoDireita.add(meshFundido(palmaD, matLuva));
+  maoDireita.add(meshFundido([
+    ...dedo(0.02, -0.098, 0.085, Math.PI / 2.4, 0, 0.15, 0.05), // indicador no gatilho
+  ], matPeleMao));
+  // Antebraço direito saindo pra baixo-direita, manga + pele.
+  maoDireita.add(tuboEntre({ x: 0.03, y: -0.21, z: 0.22 }, { x: 0.16, y: -0.46, z: 0.42 }, 0.055, matManga));
+  maoDireita.add(tuboEntre({ x: 0.145, y: -0.42, z: 0.38 }, { x: 0.19, y: -0.56, z: 0.5 }, 0.049, matPeleMao));
+  arma.add(maoDireita);
+
   // Clarão do disparo na ponta do supressor (sprite + cruz aditiva).
   const texFlash = texturaCanvas((g, w, h) => {
     const grad = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
@@ -3152,8 +3267,10 @@ function criarArma() {
   luzFlash.position.set(0, 0.12, -0.8);
   arma.add(luzFlash);
 
-  arma.position.set(0.27, -0.25, -0.52);
-  arma.rotation.y = 0.03;
+  // Grande no canto inferior direito, como nas referências clássicas.
+  arma.scale.setScalar(1.38);
+  arma.position.set(0.31, -0.31, -0.56);
+  arma.rotation.y = 0.045;
   camera.add(arma);
 }
 
@@ -3180,6 +3297,14 @@ function criarPersonagem(cor, nome) {
   const matCor = new THREE.MeshStandardMaterial({
     map: texTecidoPersonagem, color: cor, roughness: 0.92, envMapIntensity: 0.3,
   });
+  // Uniforme militar clássico verde-oliva/cáqui (a cor do jogador fica
+  // no colete e na faixa do capacete, pra continuar identificando).
+  const matUniforme = new THREE.MeshStandardMaterial({
+    map: texTecidoPersonagem, color: 0x66704a, roughness: 0.95, envMapIntensity: 0.28,
+  });
+  const matMadeiraArma = new THREE.MeshStandardMaterial({
+    color: 0x8a5a33, roughness: 0.62, metalness: 0.05, envMapIntensity: 0.5,
+  });
   const matPele = new THREE.MeshStandardMaterial({ color: 0xe8b98d, roughness: 0.65, envMapIntensity: 0.35 });
   const matEscuro = new THREE.MeshStandardMaterial({
     map: texTecidoPersonagem, color: 0x353a44, roughness: 0.95, envMapIntensity: 0.25,
@@ -3204,8 +3329,8 @@ function criarPersonagem(cor, nome) {
   torso.add(meshFundido([
     { geo: new THREE.CapsuleGeometry(0.33, 0.52, 6, 18), y: 1.04, sz: 0.82 },
     { geo: new THREE.BoxGeometry(0.44, 0.56, 0.22), y: 1.16, z: -0.32 },
-    ...bolsos,
-  ], matCor, true));
+  ], matUniforme, true));
+  torso.add(meshFundido(bolsos, matCor, true)); // bolsos do colete na cor dele
   torso.add(meshFundido([
     { geo: new THREE.BoxGeometry(0.55, 0.6, 0.4), y: 1.14 },
     { geo: new THREE.CylinderGeometry(0.35, 0.36, 0.11, 18), y: 0.8, sz: 0.82 },
@@ -3225,7 +3350,7 @@ function criarPersonagem(cor, nome) {
   cabecaGrupo.add(meshFundido([
     { geo: new THREE.SphereGeometry(0.325, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), y: 1.85 },
     { geo: new THREE.CylinderGeometry(0.3, 0.37, 0.045, 22), y: 1.9, z: 0.28 },
-  ], matCor, true));
+  ], matUniforme, true));
   cabecaGrupo.add(meshFundido([
     { geo: new THREE.SphereGeometry(0.295, 22, 10, -0.75, 1.5, 1.05, 0.62), y: 1.79, ry: Math.PI / 2 },
   ], matViseira));
@@ -3253,7 +3378,7 @@ function criarPersonagem(cor, nome) {
     } else {
       pivo.add(meshFundido([
         { geo: new THREE.CapsuleGeometry(0.105, 0.38, 6, 14), y: -0.3 },
-      ], matCor, true));
+      ], matUniforme, true));
       pivo.add(meshFundido([
         { geo: new THREE.SphereGeometry(0.095, 14, 10), y: -0.58 },
       ], matEscuro));
@@ -3274,7 +3399,8 @@ function criarPersonagem(cor, nome) {
   ], matMetal, true));
   armaRemota.add(meshFundido([
     { geo: new THREE.BoxGeometry(0.065, 0.09, 0.24), z: 0.36 },
-  ], new THREE.MeshStandardMaterial({ color: cor, roughness: 0.5, metalness: 0.4 })));
+    { geo: new THREE.BoxGeometry(0.06, 0.1, 0.2), y: -0.01, z: -0.34 },
+  ], matMadeiraArma));
   const pontoArma = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
   pontoArma.position.set(0, 0.13, 0.08);
@@ -3289,6 +3415,17 @@ function criarPersonagem(cor, nome) {
   armaRemota.add(flashRemoto);
   armaRemota.position.set(0.16, 1.42, 0.42);
   grupo.add(armaRemota);
+
+  // Sombra de contato sob os pés (oclusão de ambiente falsa): ancora o
+  // personagem no chão mesmo quando a sombra dinâmica está longe.
+  const sombraContato = new THREE.Mesh(
+    new THREE.CircleGeometry(0.52, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false,
+    }));
+  sombraContato.rotation.x = -Math.PI / 2;
+  sombraContato.position.y = 0.02;
+  grupo.add(sombraContato);
 
   // Escudo de nascimento (bolha translúcida)
   const escudo = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 18),
@@ -3315,6 +3452,7 @@ function criarPersonagem(cor, nome) {
 
   grupo.userData = {
     membros, faseAndar: Math.random() * 6, canvas, texNome, escudo, armaRemota,
+    sombraContato,
     torso, cabecaGrupo, flashRemoto,
   };
   return grupo;
@@ -3332,10 +3470,10 @@ function desenharRotulo(r) {
   g.fillStyle = r.robo ? "#cfd8e3" : "#ffffff";
   g.fillText(nome, 128, 24);
   // Barra de vida
-  g.fillStyle = "rgba(10,5,30,.75)";
+  g.fillStyle = "rgba(8,14,6,.8)";
   g.fillRect(48, 52, 160, 17);
   const fracao = Math.max(0, Math.min(1, r.hp / 100));
-  g.fillStyle = fracao > 0.34 ? "#52b788" : "#e5484d";
+  g.fillStyle = fracao > 0.34 ? "#ffb02e" : "#e5484d";
   g.fillRect(51, 55, 154 * fracao, 11);
   texNome.needsUpdate = true;
 }
@@ -3347,6 +3485,8 @@ function animarPersonagem(r, velocidade, dt) {
   const s = Math.sin(u.faseAndar) * balanco;
   u.membros.pernaE.rotation.x = -s;
   u.membros.pernaD.rotation.x = s;
+  u.membros.pernaE.position.y = 0.66 + Math.max(0, s) * 0.05;
+  u.membros.pernaD.position.y = 0.66 + Math.max(0, -s) * 0.05;
   // Braços ficam na arma, só balançam de leve com o passo.
   u.membros.bracoE.rotation.x = -1.25 + s * 0.14;
   u.membros.bracoD.rotation.x = -1.35 - s * 0.14;
@@ -4034,14 +4174,31 @@ function desenharMinimapa() {
   const escX = canvas.width / (x2 - x1), escZ = canvas.height / (z2 - z1);
   const px = (x) => (x - x1) * escX;
   const pz = (z) => (z - z1) * escZ;
-  g.fillStyle = cenarioAtual === "favela" ? "rgba(43,24,10,.92)" : "rgba(10,5,30,.92)";
+  // Radar clássico verde (referência CS): fundo escuro esverdeado,
+  // grade fina e varredura girando — só leitura visual, mesmo mapa.
+  g.fillStyle = "rgba(6,26,10,.94)";
   g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = "rgba(90,255,120,.16)"; g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    g.beginPath(); g.moveTo(canvas.width * i / 4, 0); g.lineTo(canvas.width * i / 4, canvas.height); g.stroke();
+    g.beginPath(); g.moveTo(0, canvas.height * i / 4); g.lineTo(canvas.width, canvas.height * i / 4); g.stroke();
+  }
+  const varre = (Date.now() / 1400) % (Math.PI * 2);
+  const gradVarre = g.createConicGradient
+    ? g.createConicGradient(varre, canvas.width / 2, canvas.height / 2) : null;
+  if (gradVarre) {
+    gradVarre.addColorStop(0, "rgba(110,255,140,.20)");
+    gradVarre.addColorStop(0.12, "rgba(110,255,140,0)");
+    gradVarre.addColorStop(1, "rgba(110,255,140,0)");
+    g.fillStyle = gradVarre;
+    g.fillRect(0, 0, canvas.width, canvas.height);
+  }
   if (cenarioAtual === "favela") {
     // Pracinha verdinha e rua embaixo, pra se orientar no morro.
-    g.fillStyle = "rgba(82,183,136,.55)";
+    g.fillStyle = "rgba(70,200,110,.4)";
     g.fillRect(px(Favela.PRACA.x1), pz(Favela.PRACA.z1),
       (Favela.PRACA.x2 - Favela.PRACA.x1) * escX, (Favela.PRACA.z2 - Favela.PRACA.z1) * escZ);
-    g.fillStyle = "rgba(120,110,100,.6)";
+    g.fillStyle = "rgba(150,220,160,.32)";
     g.fillRect(px(Favela.RUA.x1), pz(Favela.RUA.z1),
       (Favela.RUA.x2 - Favela.RUA.x1) * escX, (Favela.RUA.z2 - Favela.RUA.z1) * escZ);
   }
@@ -4057,9 +4214,8 @@ function desenharMinimapa() {
       const meuAndar = eu.y > 2.2 ? ANDAR_Y : 0;
       if (c.y1 <= meuAndar + 0.4 || c.y0 >= meuAndar + 3.2) continue;
     } else if (c.y1 < eu.y - 3.4 || c.y0 > eu.y + 3.4) continue;
-    g.fillStyle = c.tipo === "grade" ? "rgba(125,243,255,.7)"
-      : c.tipo === "vidro" ? "rgba(159,212,232,.75)"
-      : cenarioAtual === "favela" ? "rgba(255,209,102,.8)" : "rgba(196,168,255,.85)";
+    g.fillStyle = c.tipo === "vidro" ? "rgba(160,255,190,.55)"
+      : "rgba(105,235,130,.78)";
     g.fillRect(px(c.x - c.w / 2), pz(c.z - c.d / 2),
       Math.max(1.4, c.w * escX), Math.max(1.4, c.d * escZ));
   }
@@ -4074,14 +4230,14 @@ function desenharMinimapa() {
   g.save();
   g.translate(px(eu.x), pz(eu.z));
   g.rotate(Math.atan2(Math.sin(eu.yaw), -Math.cos(eu.yaw)) + Math.PI);
-  g.fillStyle = "#ffb02e";
-  g.strokeStyle = "#17102b"; g.lineWidth = 1.4;
+  g.fillStyle = "#eaffea";
+  g.strokeStyle = "#0a2e12"; g.lineWidth = 1.4;
   g.beginPath();
   g.moveTo(0, -6); g.lineTo(4.2, 4.5); g.lineTo(0, 2); g.lineTo(-4.2, 4.5);
   g.closePath(); g.fill(); g.stroke();
   g.restore();
-  g.fillStyle = "rgba(255,255,255,.85)";
-  g.font = "800 10px system-ui";
+  g.fillStyle = "rgba(170,255,185,.95)";
+  g.font = "800 10px ui-monospace, monospace";
   g.fillText(cenarioAtual === "favela" ? "🏘️ favela" : eu.y > 2.2 ? "2º andar" : "térreo", 6, 13);
 }
 
@@ -4214,7 +4370,9 @@ function loop(agora) {
     const u = r.grupo.userData;
     u.escudo.visible = r.vivo && Date.now() < r.protegidoAte;
     if (u.escudo.visible) u.escudo.rotation.y += dt * 2.4;
-    u.armaRemota.rotation.x = -r.pitch * 0.85;
+    u.armaRemota.rotation.x = -r.pitch * 0.85 + r.queda * 1.2;
+    if (!r.vivo) u.armaRemota.position.y = 1.42 - r.queda * 1.15;
+    if (u.sombraContato) u.sombraContato.material.opacity = 0.34 * (1 - r.queda * 0.4);
     if (u.flashRemoto) {
       u.flashRemoto.visible = r.vivo && performance.now() < r.flashAte;
       if (u.flashRemoto.visible)
@@ -4241,17 +4399,37 @@ function loop(agora) {
       camera.fov += (fovAlvo - camera.fov) * (1 - Math.exp(-dt * 5));
       camera.updateProjectionMatrix();
     }
-    // Arma: balanço do passo, recuo do tiro e inclinação da recarga.
+    // Arma: balanço do passo, recuo do tiro e recarga animada (a arma
+    // inclina, o carregador sai com a mão esquerda e volta encaixando).
     if (arma && arma.visible) {
       recuo *= Math.exp(-dt * 11);
       balancoArma += dt * (eu.andando > 0.3 ? 7.5 : 1.6);
       const amp = eu.andando > 0.3 ? 0.016 : 0.004;
+      if (eu.recarregando && !inicioRecargaVisual) inicioRecargaVisual = agora;
+      if (!eu.recarregando) inicioRecargaVisual = 0;
+      const faseRecarga = eu.recarregando
+        ? Math.min(1, (agora - inicioRecargaVisual) / 1900) : 0;
+      const curvaRecarga = Math.sin(faseRecarga * Math.PI);
       arma.position.set(
-        0.27 + Math.sin(balancoArma) * amp,
-        -0.25 + Math.abs(Math.cos(balancoArma)) * amp - recuo * 0.012,
-        -0.52 + recuo * 0.07);
-      arma.rotation.x = recuo * 0.16 + (eu.recarregando ? -0.55 : 0);
-      arma.rotation.z = eu.recarregando ? 0.35 : 0;
+        0.31 + Math.sin(balancoArma) * amp,
+        -0.31 + Math.abs(Math.cos(balancoArma)) * amp - recuo * 0.012
+          - curvaRecarga * 0.05,
+        -0.56 + recuo * 0.07);
+      arma.rotation.x = recuo * 0.16 - curvaRecarga * 0.38;
+      arma.rotation.z = curvaRecarga * 0.3
+        + (eu.andando > 6 ? 0.14 : 0) + Math.sin(balancoArma) * 0.012;
+      if (armaMag) {
+        // Carregador desce e gira pra fora no meio da recarga e volta.
+        armaMag.position.y = -curvaRecarga * 0.24;
+        armaMag.position.z = curvaRecarga * 0.06;
+        armaMag.rotation.x = curvaRecarga * 0.5;
+      }
+      if (maoEsquerda) {
+        // Mão esquerda acompanha o carregador e retorna ao guarda-mão.
+        maoEsquerda.position.y = -curvaRecarga * 0.2;
+        maoEsquerda.position.z = curvaRecarga * 0.3;
+        maoEsquerda.rotation.x = curvaRecarga * 0.35;
+      }
     }
   } else if (cenarioAtual === "favela") {
     // Vitrine atrás da tela inicial: voo lento sobre o morro dourado.
@@ -4286,7 +4464,10 @@ function loop(agora) {
         el.innerHTML = el.innerHTML.replace(/Renascendo….*$/, `Renascendo em ${resta}…`);
     }
     desenharMinimapa();
-    if ((quadros & 15) === 0) atualizarHud();
+    // Mira clássica abre ao mover/atirar (só visual: o tiro não muda).
+    const abertura = 7 + Math.min(13, (eu.andando || 0) * 1.7) + recuo * 11;
+    $("mira").style.setProperty("--abertura", `${abertura.toFixed(1)}px`);
+    if ((quadros & 7) === 0) atualizarHud();
   }
   if (fase === "fim" && reiniciaEm) {
     $("fim-proxima").textContent = voteiDenovo

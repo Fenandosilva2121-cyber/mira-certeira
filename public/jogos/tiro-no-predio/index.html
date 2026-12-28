@@ -30,20 +30,17 @@
     <!-- HUD da partida -->
     <div id="hud" class="hud oculto">
       <div class="hud-esq">
-        <div class="hud-vida">
-          <small>❤️ Vida</small>
-          <div class="barra-vida"><div id="vida-nivel"></div></div>
-          <strong id="vida-num">100</strong>
+        <div class="radar-wrap">
+          <canvas id="minimapa" width="132" height="132" aria-label="Radar do cenário"></canvas>
+          <div id="hud-area" class="hud-info">Lobby</div>
         </div>
-        <div class="hud-item"><small>Abates · Mortes</small><strong id="hud-placar">0 · 0</strong></div>
-        <div id="hud-area" class="hud-info">Lobby</div>
+        <div class="hud-item hud-abates"><small>Abates · Mortes</small><strong id="hud-placar">0 · 0</strong></div>
       </div>
       <div class="hud-centro">
         <div class="hud-item hud-tempo"><small id="hud-meta">Meta: 15 abates</small><strong id="hud-tempo">5:00</strong></div>
         <div id="lider" class="lider"></div>
       </div>
       <div class="hud-dir">
-        <canvas id="minimapa" width="132" height="96" aria-label="Mapa do cenário"></canvas>
         <div class="hud-botoes">
           <button id="btn-placar" class="btn-icone" type="button" aria-label="Placar da partida">📋</button>
           <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
@@ -51,8 +48,17 @@
         </div>
       </div>
     </div>
-    <div id="mira" class="mira oculto" aria-hidden="true"><span id="hitmarker">✕</span></div>
-    <div id="municao" class="municao oculto"><strong id="municao-num">30</strong><small>/ ∞</small><span id="recarregando" class="oculto">recarregando…</span></div>
+    <div id="mira" class="mira oculto" aria-hidden="true">
+      <span class="mira-linha mira-cima"></span><span class="mira-linha mira-baixo"></span>
+      <span class="mira-linha mira-esq"></span><span class="mira-linha mira-dir"></span>
+      <span class="mira-ponto"></span><span id="hitmarker">✕</span>
+    </div>
+    <div id="hud-vida-classico" class="hud-vida-classico oculto">
+      <div class="hud-numero"><span class="hud-simbolo">✚</span><strong id="vida-num">100</strong></div>
+      <div class="barra-vida"><div id="vida-nivel"></div></div>
+      <div id="hud-escudo" class="hud-numero hud-escudo oculto"><span class="hud-simbolo">🛡️</span><strong id="escudo-num">2</strong></div>
+    </div>
+    <div id="municao" class="municao oculto"><span class="municao-arma">JD-15</span><strong id="municao-num">30</strong><small>| ∞</small><span id="recarregando" class="oculto">RECARREGANDO…</span></div>
     <div id="killfeed" class="killfeed" aria-live="polite"></div>
     <div id="banner" class="banner oculto" role="status"></div>
     <div id="toast" class="toast oculto" role="status"></div>
