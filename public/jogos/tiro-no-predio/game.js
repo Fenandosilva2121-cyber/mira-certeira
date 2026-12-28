@@ -492,7 +492,7 @@ $("btn-jogar").addEventListener("click", () => {
   conectar(nome);
 });
 
-function conectar(nome) {
+function conectar(nome, tentativa = 0) {
   fecharWs();
   posicaoSincronizada = false;
   atualizarLinkSalaAtual();
@@ -500,18 +500,31 @@ function conectar(nome) {
     `?nome=${encodeURIComponent(nome)}&cenario=${cenarioEscolhido}`;
   $("btn-jogar").disabled = true;
   $("btn-jogar").textContent = "Conectando…";
-  let abriu = false;
+  let bemVindo = false;
   try { ws = new WebSocket(url); }
   catch { return falharConexao(); }
-  const timer = setTimeout(() => { if (!abriu) { fecharWs(); falharConexao(); } }, 9000);
-  ws.addEventListener("open", () => { abriu = true; clearTimeout(timer); });
+  const meuWs = ws;
+  // O servidor às vezes recusa o primeiro handshake de quem entra numa
+  // sala que já tem gente (a segunda tentativa entra): reconecta
+  // sozinho até 2 vezes antes de mostrar erro, sem o jogador perceber.
+  const tentarDeNovo = () => {
+    if (ws !== meuWs || bemVindo) return false;
+    if (tentativa >= 2) return false;
+    setTimeout(() => { if (ws === meuWs) conectar(nome, tentativa + 1); }, 800);
+    return true;
+  };
+  const timer = setTimeout(() => {
+    if (!bemVindo && ws === meuWs && !tentarDeNovo()) { fecharWs(); falharConexao(); }
+  }, 9000);
   ws.addEventListener("message", (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.tipo === "bem-vindo") { bemVindo = true; clearTimeout(timer); }
     tratarMensagem(msg, nome);
   });
   ws.addEventListener("close", () => {
     clearTimeout(timer);
+    if (tentarDeNovo()) return;
     $("btn-jogar").disabled = false;
     atualizarBotaoJogar();
     if (fase !== "inicio") {
@@ -522,7 +535,9 @@ function conectar(nome) {
       mostrarErroServidor("📡 A conexão com a sala caiu. Confira sua internet e toque em <strong>Jogar</strong> pra entrar de novo.");
     }
   });
-  ws.addEventListener("error", () => { if (!abriu) { clearTimeout(timer); falharConexao(); } });
+  ws.addEventListener("error", () => {
+    if (!bemVindo && !tentarDeNovo()) { clearTimeout(timer); falharConexao(); }
+  });
 }
 function falharConexao() {
   $("btn-jogar").disabled = false;

@@ -164,7 +164,18 @@ export class SalaTiro {
     const id = crypto.randomUUID();
     this.ctx.acceptWebSocket(servidor);
     this.sockets.set(id, servidor);
-    const resultado = this.sala.entrar(id, nome);
+    let resultado;
+    try {
+      resultado = this.sala.entrar(id, nome);
+    } catch {
+      // Falha ao entrar não derruba a sala nem quem já está dentro:
+      // limpa o jogador parcial e recusa só este handshake (o cliente
+      // reconecta sozinho e entra na tentativa seguinte).
+      this.sockets.delete(id);
+      try { this.sala.sair(id); } catch { /* já limpo */ }
+      try { servidor.close(1011, "tente de novo"); } catch { /* idem */ }
+      return new Response(null, { status: 101, webSocket: cliente });
+    }
     if (resultado.erro) {
       this.sockets.delete(id);
       try {
