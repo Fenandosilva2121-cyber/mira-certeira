@@ -32,6 +32,12 @@ window.JogosDaquiConta = (() => {
       extra: (w) => `${w}º lugar`,
       rotuloExtra: "Melhor partida",
     },
+    "peido-de-sovaco": {
+      nome: "Marcos e o Peido de Sovaco", icone: "💨",
+      // wave guarda o melhor combo da rodada
+      extra: (w) => `combo x${w}`,
+      rotuloExtra: "Melhor combo",
+    },
   };
 
   let usuario = null;
@@ -163,6 +169,8 @@ window.JogosDaquiConta = (() => {
       return `${h.wave}º de ${h.shots} jogadores · ${h.duration_sec}s`;
     if (h.game === "tiro-no-predio")
       return `${h.wave}º lugar · ${h.kills} abates · ${h.duration_sec}s`;
+    if (h.game === "peido-de-sovaco")
+      return `${h.kills} peidos · combo x${h.wave} · ${h.duration_sec}s`;
     return `onda ${h.wave} · ${h.kills} abates`;
   }
 

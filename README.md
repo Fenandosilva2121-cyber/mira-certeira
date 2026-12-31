@@ -18,11 +18,13 @@ no Prédio, um Worker separado pra cada jogo).
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
 | 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
 | 🏢🏘️⚓ Tiro no Prédio (FPS online, prédio + favela + porto) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
+| 💨 Marcos e o Peido de Sovaco (diversão, rodada de 30s) | `/jogos/peido-de-sovaco/` | `peido-de-sovaco` |
 
-O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online)
-e cards com capa desenhada em SVG. Nos cinco jogos o fluxo é o mesmo: entrada em pé
-com **Jogar sem conta / Criar conta / Entrar**, e o pedido pra virar o
-celular de lado só aparece depois de tocar em Jogar. No Tiro no Prédio, se a
+O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online/
+Diversão) e cards com capa desenhada em SVG. Nos seis jogos o fluxo é o
+mesmo: entrada em pé com **Jogar sem conta / Criar conta / Entrar**, e o
+pedido pra virar o celular de lado só aparece depois de tocar em Jogar
+(exceto no Marcos, que é em pé mesmo e não pede pra virar). No Tiro no Prédio, se a
 pessoa já estiver com o celular deitado, a entrada ocupa a tela toda em duas
 colunas compactas (nome + cenários à esquerda, sala + ações à direita), com
 rolagem interna — nada cortado (correção de 28/12/2026).
@@ -202,6 +204,34 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
 2 polícia, 3 índio, 4 onça), `shots`/`kills` = ações totais,
 `hits` = objetivos concluídos, `headshots` = 1 se completou a missão.
 
+**Marcos e o Peido de Sovaco** é o jogo de diversão em pé (retrato): o
+Marcos (menino moreno, uns 7 anos, cabelo crespo, desenhado em SVG)
+fica no centro da tela com a mão encaixada embaixo do braço e o botão
+grande **PEIDAR COM O BRAÇO** embaixo bombeia o outro braço por cima
+da mão — sai som de peido sintetizado (WebAudio em camadas: tipos
+variados sem repetir — grave longo, curto e agudo, molhado
+borbulhando, trombeta/trovão — com flutter irregular, ruído filtrado,
+"pfft" final, compressor e reverb curto de sala), nuvem verde do
+sovaco, ele treme e aperta os olhos. Rodada de **30 segundos** com
+contagem regressiva: tocar rápido sobe o combo (até x10), segurar
+bombeia sem parar, a cada 10 peidos sai o **super peidão**. No fim,
+pontos/peidos/melhor combo/super peidões e botões **Salvar no
+ranking** e **Jogar de novo**; visitante joga sem conta e, se entrar
+ou criar conta logo depois da rodada, a pontuação pendente é enviada
+sozinha (padrão do `conta.js`). Entrada em pé grande; com o celular
+deitado, a entrada ocupa a tela toda em duas colunas compactas, sem
+cortar nada (mesmo padrão do Tiro no Prédio).
+
+**Pontos do Peido de Sovaco** (recalculados no servidor do portal):
+cada peido vale **10 × combo** e o super peidão **100 × combo**. O
+cliente manda peidos, melhor combo e as somas de combo (total e só
+dos supers) e o servidor confere `score = 10·somaCombos +
+90·somaCombosSuper`, com os limites da mecânica (rodada de 30s, no
+máximo 240 peidos = 8/s, combo sobe no máximo +1 por peido até x10,
+somas dentro do alcançável). Mapeamento nas colunas de `scores`:
+`wave` = melhor combo, `shots`/`kills` = peidos,
+`hits`/`headshots` = super peidões.
+
 ## Estrutura
 
 - `public/index.html`, `portal.css`, `portal.js` — catálogo do portal
@@ -234,6 +264,7 @@ Mapeamento nas colunas de `scores`: `wave` = personagem (1 madeireiro,
 - `migration-floresta-aberta.sql` — idem, libera o slug `floresta-aberta`
 - `migration-labirinto-online.sql` — idem, libera o slug `labirinto-online`
 - `migration-tiro-no-predio.sql` — idem, libera o slug `tiro-no-predio`
+- `migration-peido-de-sovaco.sql` — idem, libera o slug `peido-de-sovaco`
 - `tests/` — testes do que roda sem banco (`npm test`)
 
 ## API

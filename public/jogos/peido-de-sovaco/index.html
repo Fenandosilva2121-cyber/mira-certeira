@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Marcos e o Peido de Sovaco | JogosDaqui</title>
+<meta name="description" content="O Marcos encaixou a mão embaixo do braço: aperte o botão, bombeie e faça o peido de sovaco em rodada de 30 segundos. Jogue sem conta ou dispute o ranking do JogosDaqui.">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/shared/conta.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><a class="voltar-portal" href="/">← JogosDaqui</a> <span>💨 Marcos e o Peido de Sovaco</span></div>
+  <nav class="acoes">
+    <button id="btn-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+    <button id="btn-conta" class="btn btn-fantasma" type="button">Entrar</button>
+  </nav>
+</header>
+
+<main class="palco-wrap">
+  <section id="palco" class="palco" aria-label="Área do jogo">
+    <!-- Cena: Marcos no centro, mão encaixada embaixo do braço -->
+    <div id="cena" class="cena" aria-hidden="true">
+      <div class="sol"></div>
+      <div class="nuvem nuvem-1"></div>
+      <div class="nuvem nuvem-2"></div>
+      <div class="nuvem nuvem-3"></div>
+      <div class="sombra-chao"></div>
+      <svg id="marcos" viewBox="0 0 290 340" role="img"
+           aria-label="Marcos, menino moreno de cabelo crespo, com a mão embaixo do braço">
+        <!-- pernas de criança -->
+        <path d="M122 252 L116 302" stroke="#8a5a33" stroke-width="24" stroke-linecap="round"/>
+        <path d="M168 252 L176 302" stroke="#8a5a33" stroke-width="24" stroke-linecap="round"/>
+        <ellipse cx="108" cy="312" rx="27" ry="11" fill="#e63946"/>
+        <ellipse cx="186" cy="312" rx="27" ry="11" fill="#e63946"/>
+        <path d="M84 310 h46 M162 310 h46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+        <!-- bermuda -->
+        <path d="M98 218 h94 l7 48 h-42 l-12-30 l-12 30 h-42 Z" fill="#274690"/>
+        <!-- camiseta -->
+        <path d="M90 132 Q145 114 200 132 L194 228 Q145 240 96 228 Z"
+              fill="#2a9d8f" stroke="#1d7268" stroke-width="3"/>
+        <circle cx="145" cy="182" r="24" fill="#ffd93b"/>
+        <text x="145" y="191" text-anchor="middle" font-size="24" font-weight="900" fill="#1d7268">M</text>
+        <!-- braço atravessado: mão encaixada embaixo do outro braço -->
+        <g id="braco-encaixado">
+          <path d="M93 142 Q120 184 190 158" fill="none" stroke="#8a5a33" stroke-width="23" stroke-linecap="round"/>
+          <path d="M93 142 Q105 161 123 171" fill="none" stroke="#2a9d8f" stroke-width="30" stroke-linecap="round"/>
+          <ellipse cx="195" cy="156" rx="16" ry="12" fill="#8a5a33" transform="rotate(-18 195 156)"/>
+          <path d="M187 149 q9 -6 17 0 M186 159 q10 -4 18 2" stroke="#5f3c1e" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- braço que bombeia por cima da mão encaixada -->
+        <g id="braco-bombeia">
+          <path d="M198 142 Q236 112 245 62" fill="none" stroke="#8a5a33" stroke-width="23" stroke-linecap="round"/>
+          <path d="M198 142 Q219 127 230 104" fill="none" stroke="#2a9d8f" stroke-width="31" stroke-linecap="round"/>
+          <circle cx="247" cy="54" r="16" fill="#8a5a33"/>
+          <path d="M238 44 q9 -8 18 0 M236 56 q11 -6 22 0" stroke="#5f3c1e" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- cabeça grande de criança -->
+        <circle cx="96" cy="86" r="8" fill="#8a5a33"/>
+        <circle cx="194" cy="86" r="8" fill="#8a5a33"/>
+        <circle cx="97" cy="86" r="3.5" fill="#6e4525"/>
+        <circle cx="193" cy="86" r="3.5" fill="#6e4525"/>
+        <circle cx="145" cy="82" r="53" fill="#96613a"/>
+        <!-- cabelo crespo curto e pretinho: cachinhos miúdos e
+             juntinhos, volume em cima, baixinho nas laterais -->
+        <g fill="#14100d">
+          <circle cx="112" cy="36" r="11"/><circle cx="128" cy="30" r="12"/>
+          <circle cx="145" cy="28" r="12"/><circle cx="162" cy="30" r="12"/>
+          <circle cx="178" cy="36" r="11"/>
+          <circle cx="103" cy="47" r="10"/><circle cx="118" cy="41" r="11"/>
+          <circle cx="135" cy="38" r="11"/><circle cx="152" cy="38" r="11"/>
+          <circle cx="169" cy="41" r="11"/><circle cx="185" cy="47" r="10"/>
+          <circle cx="109" cy="56" r="8"/><circle cx="124" cy="51" r="9"/>
+          <circle cx="140" cy="49" r="9"/><circle cx="156" cy="49" r="9"/>
+          <circle cx="171" cy="51" r="9"/><circle cx="184" cy="56" r="8"/>
+          <circle cx="99" cy="63" r="7"/><circle cx="191" cy="63" r="7"/>
+        </g>
+        <path d="M101 64 Q145 42 189 64" fill="none" stroke="#14100d" stroke-width="5" stroke-linecap="round"/>
+        <g fill="none" stroke="#3a2a1e" stroke-width="2.4" stroke-linecap="round">
+          <path d="M120 34 q5 -5 10 0 M142 29 q5 -5 10 0 M163 34 q5 -5 10 0"/>
+          <path d="M112 47 q4 -4 9 0 M150 43 q4 -4 9 0 M176 49 q4 -4 8 0"/>
+        </g>
+        <g fill="none" stroke="#4a2c17" stroke-width="3" stroke-linecap="round">
+          <path d="M112 42 q7 -7 14 0 M140 31 q7 -7 14 0 M166 38 q7 -6 13 1"/>
+          <path d="M124 52 q6 -6 13 0 M154 47 q6 -6 13 0"/>
+        </g>
+        <ellipse cx="116" cy="98" rx="12" ry="9" fill="#7c4a26" opacity=".4"/>
+        <ellipse cx="174" cy="98" rx="12" ry="9" fill="#7c4a26" opacity=".4"/>
+        <g id="olhos-abertos">
+          <circle cx="126" cy="80" r="5.5" fill="#1c120b"/>
+          <circle cx="164" cy="80" r="5.5" fill="#1c120b"/>
+          <circle cx="128" cy="78" r="1.8" fill="#fff"/>
+          <circle cx="166" cy="78" r="1.8" fill="#fff"/>
+        </g>
+        <g id="olhos-apertados" stroke="#1c120b" stroke-width="4" stroke-linecap="round">
+          <path d="M117 80 l18 5 M173 80 l-18 5"/>
+        </g>
+        <g stroke="#1c120b" stroke-width="2.6" stroke-linecap="round">
+          <path d="M119 75 l-5 -4 M126 73 l-2 -6 M133 75 l2 -6"/>
+          <path d="M157 75 l-2 -6 M164 73 l2 -6 M171 75 l5 -4"/>
+        </g>
+        <path d="M114 66 q12 -8 24 -1 M152 65 q12 -7 24 1" stroke="#14100d" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M137 93 q8 7 16 0" stroke="#5f3c1e" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <circle cx="140" cy="94" r="1.8" fill="#5f3c1e"/><circle cx="150" cy="94" r="1.8" fill="#5f3c1e"/>
+        <ellipse id="boca" cx="145" cy="107" rx="14" ry="6" fill="#5f2312"/>
+        <ellipse cx="145" cy="114" rx="9" ry="4" fill="#b06a4a"/>
+        <path d="M133 105 q12 9 24 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- HUD da rodada -->
+    <div id="hud" class="hud oculto">
+      <div class="hud-grupo">
+        <div class="hud-item"><small>Pontos</small><strong id="hud-pontos">0</strong></div>
+        <div class="hud-item"><small>Peidos</small><strong id="hud-peidos">0</strong></div>
+        <div class="hud-item"><small>Combo</small><strong id="hud-combo">x1</strong></div>
+      </div>
+      <div class="hud-grupo">
+        <div class="hud-item hud-tempo"><small>Tempo</small><strong id="hud-tempo">30</strong></div>
+        <button id="btn-som" class="btn-icone" type="button" aria-label="Ligar ou desligar o som">🔊</button>
+        <button id="btn-pausa" class="btn-icone" type="button" aria-label="Pausar">⏸️</button>
+      </div>
+      <div class="barras">
+        <div class="barra-tempo"><div id="tempo-nivel"></div></div>
+        <div class="barra-forca"><span>Força do sovaco</span>
+          <div class="barra"><div id="forca-nivel"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botão principal: bombeia o braço por cima da mão encaixada -->
+    <button id="btn-peidar" class="btn-peidar oculto" type="button">💨 PEIDAR COM O BRAÇO</button>
+
+    <!-- Tela inicial: grande em pé; deitado, duas colunas sem cortar -->
+    <div id="tela-inicio" class="painel">
+      <h1>💨 Marcos e o<br>Peido de Sovaco</h1>
+      <p class="sub">O Marcos já encaixou a mão embaixo do braço.<br>
+        Agora é só <strong>bombear o outro braço</strong> e fazer a sinfonia!</p>
+      <ul class="regras">
+        <li>⏱️ Rodada de <strong>30 segundos</strong>: quantos peidos você faz?</li>
+        <li>👆 Toque rápido no botão pra subir o <strong>combo</strong> (até x10)</li>
+        <li>✊ <strong>Segure</strong> o botão pra bombear sem parar</li>
+        <li>💨 A cada <strong>10 peidos</strong> sai o <strong>super peidão</strong>, que vale 10x</li>
+        <li>🏆 Pontos = 10 × combo por peido (super = 100 × combo)</li>
+      </ul>
+      <div class="escolhas">
+        <button id="btn-jogar" class="btn btn-grande" type="button">▶ Jogar sem conta</button>
+        <button id="btn-inicio-criar" class="btn btn-escolha" type="button">🎮 Criar conta</button>
+        <button id="btn-inicio-conta" class="btn btn-escolha btn-fantasma" type="button">Entrar</button>
+      </div>
+      <p id="aviso-conta" class="aviso">Sem conta você joga na hora. Com conta, sua pontuação entra no
+        <strong>ranking</strong> e fica salva.</p>
+      <div class="linha-botoes">
+        <button id="btn-inicio-ranking" class="btn btn-fantasma" type="button">🏆 Ver ranking</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+      </div>
+    </div>
+
+    <!-- Pausa -->
+    <div id="tela-pausa" class="painel oculto">
+      <h2>⏸️ Pausado</h2>
+      <p class="sub">O Marcos tá segurando o sovaco…</p>
+      <button id="btn-continuar" class="btn btn-grande" type="button">Continuar</button>
+      <button id="btn-reiniciar-pausa" class="btn btn-fantasma" type="button">Recomeçar rodada</button>
+      <button id="btn-sair-pausa" class="btn btn-fantasma" type="button">Voltar ao início</button>
+      <a class="btn btn-fantasma" href="/">🎮 Catálogo de jogos</a>
+    </div>
+
+    <!-- Fim da rodada -->
+    <div id="tela-fim" class="painel oculto">
+      <h2>💨 Fim da rodada!</h2>
+      <p class="pontos-final"><span id="fim-pontos">0</span> pontos</p>
+      <div id="fim-stats" class="stats"></div>
+      <p id="fim-titulo" class="fim-titulo"></p>
+      <p id="fim-ranking" class="aviso"></p>
+      <div class="escolhas">
+        <button id="btn-salvar-ranking" class="btn btn-grande" type="button">🏆 Salvar no ranking</button>
+        <button id="btn-de-novo" class="btn btn-escolha" type="button">▶ Jogar de novo</button>
+      </div>
+      <div class="linha-botoes">
+        <button id="btn-fim-ranking" class="btn btn-fantasma" type="button">🏆 Ranking</button>
+        <button id="btn-fim-inicio" class="btn btn-fantasma" type="button">Início</button>
+        <a class="btn btn-fantasma" href="/">🎮 Catálogo</a>
+      </div>
+    </div>
+  </section>
+  <p class="rodape">Toque rápido ou segure o botão · no PC, segure <kbd>Espaço</kbd> · <kbd>P</kbd> pausa</p>
+</main>
+
+<script src="/shared/conta.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

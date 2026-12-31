@@ -1,7 +1,7 @@
 {
   "name": "JogosDaqui",
   "short_name": "JogosDaqui",
-  "description": "JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online e Tiro no Prédio (prédio, favela e porto).",
+  "description": "JogosDaqui: vários jogos num link só, conta única e ranking por jogo. Mira Certeira, Velocidade Máxima, Floresta Aberta, Labirinto Online, Tiro no Prédio (prédio, favela e porto) e Marcos e o Peido de Sovaco.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -36,6 +36,18 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Marcos e o Peido de Sovaco",
+      "short_name": "Marcos",
+      "description": "Bombeie o braço em rodada de 30 segundos",
+      "url": "/jogos/peido-de-sovaco/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
     {
       "name": "Tiro no Prédio",
       "short_name": "Tiro",

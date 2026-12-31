@@ -5,7 +5,7 @@
 // sempre vêm do servidor. WebSocket (salas online) não passa por aqui
 // (service worker só intercepta HTTP). A biblioteca Three.js (CDN) entra
 // no cache em runtime na primeira visita com rede.
-const CACHE = "jogosdaqui-v20";
+const CACHE = "jogosdaqui-v21";
 const ARQUIVOS = [
   "/", "/index.html", "/portal.css", "/portal.js",
   "/shared/conta.css", "/shared/conta.js", "/shared/instalar.js",
@@ -24,6 +24,8 @@ const ARQUIVOS = [
   "/jogos/tiro-no-predio/predio.js", "/jogos/tiro-no-predio/favela.js",
   "/jogos/tiro-no-predio/porto.js",
   "/jogos/tiro-no-predio/controles.js", "/jogos/tiro-no-predio/sala-link.js",
+  "/jogos/peido-de-sovaco/", "/jogos/peido-de-sovaco/index.html",
+  "/jogos/peido-de-sovaco/styles.css", "/jogos/peido-de-sovaco/game.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png",
 ];
 

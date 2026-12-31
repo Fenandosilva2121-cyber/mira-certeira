@@ -52,7 +52,7 @@ export function validarLogin({ email, password } = {}) {
 
 // ---------- Jogos do portal JogosDaqui ----------
 // Conta única, ranking por jogo. A whitelist é a fonte da verdade dos slugs.
-export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta", "labirinto-online", "tiro-no-predio"];
+export const JOGOS = ["mira-certeira", "velocidade-maxima", "floresta-aberta", "labirinto-online", "tiro-no-predio", "peido-de-sovaco"];
 export const JOGO_PADRAO = "mira-certeira"; // compatível com o que já está no ar
 
 export function validarJogo(game) {
@@ -243,6 +243,55 @@ function validarPontuacaoTiro(p) {
   } };
 }
 
+// Fórmula de pontos do Marcos e o Peido de Sovaco (rodada de 30s
+// bombeando o braço), recalculada no servidor a partir do detalhamento
+// que o cliente manda: cada peido vale 10 × combo e o super peidão
+// (a cada 10 peidos) vale 100 × combo. Como o combo muda durante a
+// rodada, o cliente manda somaCombos (soma do multiplicador de todos
+// os peidos) e somaCombosSuper (soma só dos supers):
+//   score = 10·somaCombos + 90·somaCombosSuper
+// (o super já entra na soma total valendo 10×combo; os 90×combo a mais
+// completam os 100×combo). As somas são conferidas contra os limites
+// que a mecânica permite: combo sobe no máximo +1 por peido, teto x10,
+// janela de combo exige peidos seguidos, e o cliente limita a 8
+// peidos/s (intervalo mínimo de 125ms), ou seja, no máximo 240 peidos
+// na rodada de 30s.
+export function pontosPeido({ somaCombos, somaCombosSuper } = {}) {
+  return somaCombos * 10 + somaCombosSuper * 90;
+}
+
+function validarPontuacaoPeido(p) {
+  const { score, peidos, melhorCombo, somaCombos, somaCombosSuper, durationSec } = p;
+  for (const [campo, valor] of Object.entries(
+    { score, peidos, melhorCombo, somaCombos, somaCombosSuper, durationSec }))
+    if (!Number.isInteger(valor) || valor < 0) return { erro: `Campo inválido: ${campo}.` };
+  if (durationSec !== 30) return { erro: "A rodada do ranking tem 30 segundos." };
+  if (peidos < 1) return { erro: "Rodada sem nenhum peido." };
+  if (peidos > 240) return { erro: "Peidos demais para 30 segundos." };
+  if (melhorCombo < 1 || melhorCombo > 10) return { erro: "Combo inválido." };
+  // Pra chegar no combo xN precisa de pelo menos N peidos seguidos.
+  if (melhorCombo > peidos) return { erro: "Combo maior que o número de peidos." };
+  const superPeidoes = Math.floor(peidos / 10);
+  // Soma de combos alcançável: no mínimo, uma subida 1..melhorCombo e o
+  // resto em x1; no máximo, subida 1..melhorCombo e o resto no teto.
+  const somaMin = peidos + melhorCombo * (melhorCombo - 1) / 2;
+  const somaMax = melhorCombo * (melhorCombo + 1) / 2 + (peidos - melhorCombo) * melhorCombo;
+  if (somaCombos < somaMin || somaCombos > somaMax)
+    return { erro: "Soma de combos incompatível com peidos e melhor combo." };
+  if (somaCombosSuper < superPeidoes || somaCombosSuper > superPeidoes * melhorCombo)
+    return { erro: "Soma de combos dos super peidões incompatível." };
+  if (somaCombosSuper > somaCombos)
+    return { erro: "Super peidões não podem passar do total de combos." };
+  const esperado = pontosPeido({ somaCombos, somaCombosSuper });
+  if (score !== esperado) return { erro: "Pontuação incompatível com peidos e combos." };
+  // Mapeamento pras colunas existentes: wave = melhor combo,
+  // shots/kills = peidos, hits/headshots = super peidões.
+  return { valor: {
+    game: "peido-de-sovaco", score, wave: melhorCombo, shots: peidos,
+    hits: superPeidoes, headshots: superPeidoes, kills: peidos, durationSec,
+  } };
+}
+
 // Anti-abuso razoável: os números da partida precisam ser coerentes entre si.
 // Regras do Mira Certeira: onda = 1 + floor(abates/8); maior prêmio
 // por abate é o dourado (500) com headshot (+50%) e combo até x5 = 3.750.
@@ -253,6 +302,7 @@ export function validarPontuacao(p = {}) {
   if (jogo.game === "floresta-aberta") return validarPontuacaoFloresta(p);
   if (jogo.game === "labirinto-online") return validarPontuacaoLabirinto(p);
   if (jogo.game === "tiro-no-predio") return validarPontuacaoTiro(p);
+  if (jogo.game === "peido-de-sovaco") return validarPontuacaoPeido(p);
   const campos = ["score", "wave", "shots", "hits", "headshots", "kills", "durationSec"];
   const v = {};
   for (const c of campos) {
