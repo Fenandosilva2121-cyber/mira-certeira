@@ -34,6 +34,9 @@ window.JogosDaquiConta = (() => {
     },
     "peido-de-sovaco": {
       nome: "Marcos e o Peido de Sovaco", icone: "💨",
+      // Oculto do catálogo: só acessível pelo link direto. Fora da
+      // página dele, não aparece em abas de ranking nem na conta.
+      oculto: true,
       // wave guarda o melhor combo da rodada
       extra: (w) => `combo x${w}`,
       rotuloExtra: "Melhor combo",
@@ -44,6 +47,9 @@ window.JogosDaquiConta = (() => {
   let jogoAtual = "mira-certeira";   // jogo da página (aba padrão do ranking)
   let jogoRanking = jogoAtual;       // aba aberta no modal de ranking
   let aoMudarUsuario = () => {};
+  // Jogos ocultos só aparecem na própria página (link direto).
+  const jogosVisiveis = () => Object.entries(JOGOS)
+    .filter(([slug, j]) => !j.oculto || slug === jogoAtual);
   let pendente = null;               // { partida, elemento } de visitante
 
   async function api(caminho, opcoes = {}) {
@@ -109,7 +115,7 @@ window.JogosDaquiConta = (() => {
       </div>
     </div>`;
     document.body.appendChild(div);
-    $("rank-abas").innerHTML = Object.entries(JOGOS).map(([slug, j]) =>
+    $("rank-abas").innerHTML = jogosVisiveis().map(([slug, j]) =>
       `<button class="aba" type="button" data-rank-jogo="${slug}">${j.icone} ${j.nome}</button>`).join("");
     document.querySelectorAll("[data-rank-jogo]").forEach((b) =>
       b.addEventListener("click", () => carregarRanking(b.dataset.rankJogo)));
@@ -194,7 +200,7 @@ window.JogosDaquiConta = (() => {
       if (!dados.user) { usuario = null; atualizarTopo(); return abrirConta(); }
       usuario = dados.user; atualizarTopo();
       const porJogo = dados.porJogo || {};
-      $("conta-resumo").innerHTML = Object.entries(JOGOS).map(([slug, j]) => {
+      $("conta-resumo").innerHTML = jogosVisiveis().map(([slug, j]) => {
         const r = porJogo[slug] || { best: null, pos: null };
         return `<div class="conta-jogo"><h4>${j.icone} ${j.nome}</h4>
           <div class="numeros">
@@ -204,8 +210,10 @@ window.JogosDaquiConta = (() => {
               <strong>${r.best ? j.extra(r.best.wave) : "—"}</strong></div>
           </div></div>`;
       }).join("");
-      $("conta-historico").innerHTML = dados.historico.length
-        ? dados.historico.map((h) => {
+      const historicoVisivel = dados.historico.filter(
+        (h) => !(JOGOS[h.game] && JOGOS[h.game].oculto) || h.game === jogoAtual);
+      $("conta-historico").innerHTML = historicoVisivel.length
+        ? historicoVisivel.map((h) => {
             const j = JOGOS[h.game] || JOGOS["mira-certeira"];
             return `<div class="linha-hist"><strong>${j.icone} ${fmt(h.score)} pts</strong>
               <span>${detalheHistorico(h)}</span>

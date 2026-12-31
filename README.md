@@ -18,7 +18,7 @@ no Prédio, um Worker separado pra cada jogo).
 | 🌳 Floresta Aberta (mundo aberto 3D) | `/jogos/floresta-aberta/` | `floresta-aberta` |
 | 🌀 Labirinto Online (corrida multiplayer) | `/jogos/labirinto-online/` | `labirinto-online` |
 | 🏢🏘️⚓ Tiro no Prédio (FPS online, prédio + favela + porto) | `/jogos/tiro-no-predio/` | `tiro-no-predio` |
-| 💨 Marcos e o Peido de Sovaco (diversão, rodada de 30s) | `/jogos/peido-de-sovaco/` | `peido-de-sovaco` |
+| 💨 Marcos e o Peido de Sovaco (oculto do catálogo, só link direto; rodada de 30s) | `/jogos/peido-de-sovaco/` | `peido-de-sovaco` |
 
 O catálogo (home `/`) tem busca, categorias (Tiro/Corrida/Aventura/Online/
 Diversão) e cards com capa desenhada em SVG. Nos seis jogos o fluxo é o
